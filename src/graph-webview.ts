@@ -47,7 +47,7 @@ export interface GraphSelection {
 export interface RefreshOptions {
   /**
    * Operation to show. When omitted, the latest operation is resolved with
-   * `JJRepository.getLatestOperationId(ignoreWorkingCopy)`, which is the step that may snapshot.
+   * `JJRepository.getLatestOperationId({ ignoreWorkingCopy })`, which is the step that may snapshot.
    */
   operationId?: string;
   /**
@@ -927,7 +927,7 @@ export class JJGraphWebview implements vscode.WebviewViewProvider {
 
     try {
       const ignoreWorkingCopy = options.ignoreWorkingCopy ?? !getAutoSnapshot(this.repository.repositoryRoot);
-      const operationId = options.operationId ?? (await this.repository.getLatestOperationId(ignoreWorkingCopy));
+      const operationId = options.operationId ?? (await this.repository.getLatestOperationId({ ignoreWorkingCopy }));
       this.repository.resetAutoUpdateStaleAttempted();
       const config = vscode.workspace.getConfiguration("jjx");
       const graphStyle = config.get<string>("graphStyle") || "full";

@@ -132,6 +132,11 @@ export interface GetStatusOptions {
   ignoreWorkingCopy?: boolean;
 }
 
+export interface GetLatestOperationIdOptions {
+  ignoreWorkingCopy?: boolean;
+  token?: vscode.CancellationToken;
+}
+
 export class JJRepository {
   statusCache: RepositoryStatus | undefined;
   gitFetchPromise: Promise<ProcessOutput> | undefined;
@@ -372,7 +377,7 @@ export class JJRepository {
    * divergent operation heads (reconciliation writes a new operation, which can cascade when several instances share
    * the repository). If the heads have diverged, withDivergenceHandling backs off and retries before reconciling.
    */
-  async getLatestOperationId(ignoreWorkingCopy: boolean = true, token?: vscode.CancellationToken) {
+  async getLatestOperationId({ ignoreWorkingCopy = true, token }: GetLatestOperationIdOptions = {}) {
     const args = ["operation", "log", "--limit", "1", "-T", "self.id()", "--no-graph"];
     const attemptArgs = ignoreWorkingCopy
       ? ["--ignore-working-copy", "--at-operation=@", ...args]

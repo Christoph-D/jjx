@@ -72,7 +72,7 @@ export class OperationLogTreeDataProvider implements TreeDataProvider<unknown> {
     }
     const repo = this.selectedRepository;
     const ignoreWorkingCopy = options.ignoreWorkingCopy ?? !getAutoSnapshot(repo.repositoryRoot);
-    const operationId = options.operationId ?? (await repo.getLatestOperationId(ignoreWorkingCopy));
+    const operationId = options.operationId ?? (await repo.getLatestOperationId({ ignoreWorkingCopy }));
     const prev = this.operationTreeItems;
     const operations = await repo.operationLog(operationId);
     this.operationTreeItems = operations.map((op) => new OperationTreeItem(op, repo.repositoryRoot));

@@ -654,7 +654,7 @@ class RepositorySourceControlManager {
     const snapshot = forceRefresh === "force" || getAutoSnapshot(this.repositoryRoot);
     let latestOperationId: string;
     try {
-      latestOperationId = await this.repository.getLatestOperationId(!snapshot, token);
+      latestOperationId = await this.repository.getLatestOperationId({ ignoreWorkingCopy: !snapshot, token });
       if (token.isCancellationRequested) {
         return;
       }
