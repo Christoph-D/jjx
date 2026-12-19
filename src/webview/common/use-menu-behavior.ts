@@ -15,6 +15,10 @@ export interface MenuAnchor {
  * (capture phase, so the press that opened it does not immediately close it), on
  * Escape, and on window blur, and cancel the pending rAF frame on cleanup.
  *
+ * A right press outside the menu is left to the `contextmenu` event that follows it:
+ * that event closes the menu and is swallowed, so right-clicking outside an open menu
+ * only closes it instead of also opening the menu of whatever was clicked.
+ *
  * `state` being null means the menu is closed: nothing is positioned and no listeners
  * are installed. `close` and `onPositioned` must be referentially stable (module-level
  * functions or wrapped in useCallback). `onPositioned` runs after the menu has been
@@ -44,8 +48,19 @@ export function useMenuBehavior(
         onPositioned?.();
       });
     }
+    const isOutsideMenu = (target: EventTarget | null) => !ref.current?.contains(target as Node);
     const handlePointerDown = (e: PointerEvent) => {
-      if (!ref.current?.contains(e.target as Node)) {
+      if (e.button === 2) {
+        return;
+      }
+      if (isOutsideMenu(e.target)) {
+        close();
+      }
+    };
+    const handleContextMenu = (e: MouseEvent) => {
+      if (isOutsideMenu(e.target)) {
+        e.preventDefault();
+        e.stopPropagation();
         close();
       }
     };
@@ -55,11 +70,13 @@ export function useMenuBehavior(
       }
     };
     window.addEventListener("pointerdown", handlePointerDown, true);
+    window.addEventListener("contextmenu", handleContextMenu, true);
     window.addEventListener("keydown", handleKeyDown);
     window.addEventListener("blur", close);
     return () => {
       cancelAnimationFrame(rafId);
       window.removeEventListener("pointerdown", handlePointerDown, true);
+      window.removeEventListener("contextmenu", handleContextMenu, true);
       window.removeEventListener("keydown", handleKeyDown);
       window.removeEventListener("blur", close);
     };
