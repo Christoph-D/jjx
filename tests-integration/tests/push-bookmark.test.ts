@@ -68,7 +68,7 @@ test("push bookmark to all and single remotes and untrack from another", async (
       await expect(pushToB).toBeVisible();
       const pushToA = pushMenu.locator("[data-action]").filter({ hasText: "Push to remote-a" });
       await expect(pushToA).not.toBeVisible({ timeout: 2_000 });
-      await graphFrame.locator("body").click({ position: { x: 1, y: 1 } });
+      await graphFrame.locator("body").click({ position: { x: 1, y: 20 } });
       await expect(pushMenu).not.toBeVisible();
     }).toPass();
 

@@ -76,7 +76,7 @@ test("workspace pill context menu", async ({ graphFrame, testRepo, workbox, elec
     await defaultPill.click({ button: "right" });
     await expect(graphFrame.locator("#pill-context-menu")).not.toBeVisible();
     // Close the regular change context menu that the right-click bubbles to.
-    await graphFrame.locator("body").click({ position: { x: 1, y: 1 } });
+    await graphFrame.locator("body").click({ position: { x: 1, y: 20 } });
     await expect(graphFrame.locator("#context-menu")).not.toBeVisible();
   });
 
@@ -95,7 +95,7 @@ test("workspace pill context menu", async ({ graphFrame, testRepo, workbox, elec
     expect(actions).toEqual(["forgetAndDeleteWorkspace", "forgetWorkspace", "copyWorkspacePath"]);
     // The only non-item child is the divider between the forget actions and the copy action.
     await expect(menu.locator(":scope > *:not([data-action])")).toHaveCount(1);
-    await graphFrame.locator("body").click({ position: { x: 1, y: 1 } });
+    await graphFrame.locator("body").click({ position: { x: 1, y: 20 } });
     await expect(menu).not.toBeVisible();
   });
 
