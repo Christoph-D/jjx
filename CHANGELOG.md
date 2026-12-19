@@ -1,5 +1,21 @@
 # Change Log
 
+## 1.17.0
+
+### New Features
+
+- **Auto-snapshot setting** - Add the `jjx.autoSnapshot` setting to control whether automatic refreshes snapshot the
+  working copy. When disabled, only explicit operations snapshot the working copy
+
+### Bug Fixes
+
+- **Context menu layout** - Flow the context menu into columns when the view is shorter than the menu so all entries
+  remain reachable
+- **Context menu closing** - Only close an open context menu when right-clicking outside it, without also opening the
+  menu of the clicked element
+- **Workspace watcher** - Resolve the workspace repo pointer relative to its `.jj` directory so operation store changes
+  are detected in workspaces, and warn when the operation store directory is missing
+
 ## 1.16.2
 
 ### New Features
