@@ -709,7 +709,7 @@ class RepositorySourceControlManager {
     const newFileStatusesByChange = new Map<string, FileStatus[]>([["@", status.fileStatuses]]);
     const newConflictedFilesByChange = new Map<string, Set<NormalizedPath>>([["@", status.conflictedFiles]]);
 
-    const trackedFilesList = await this.repository.fileList(token, operationId);
+    const trackedFilesList = await this.repository.fileList({ token, operationId });
     if (token.isCancellationRequested) {
       return;
     }
@@ -725,7 +725,7 @@ class RepositorySourceControlManager {
 
     const parentShowPromises = status.parentChanges.map(async (parentChange) => {
       const rev = parentChange.changeId.changeId;
-      const showResult = await this.repository.show(rev, token, operationId);
+      const showResult = await this.repository.show(rev, { token, operationId });
       return { changeId: parentChange.changeId.changeId, showResult };
     });
 

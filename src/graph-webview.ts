@@ -935,14 +935,10 @@ export class JJGraphWebview implements vscode.WebviewViewProvider {
       const logLimit = config.get<number>("logLimit") ?? DEFAULT_LOG_LIMIT;
       const showChangedFiles = config.get<boolean>("showChangedFiles") ?? false;
       const logStart = performance.now();
-      const rawEntries = await this.repository.log(
-        getLogRevset(),
-        logLimit,
-        {
-          includeFiles: showChangedFiles,
-        },
+      const rawEntries = await this.repository.log(getLogRevset(), logLimit, {
+        includeFiles: showChangedFiles,
         operationId,
-      );
+      });
       const logDuration = performance.now() - logStart;
       logger.info(`jj log took ${logDuration.toFixed(1)}ms`);
       const elideImmutableCommits = this.getEffectiveEliding();

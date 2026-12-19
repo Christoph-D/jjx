@@ -112,24 +112,35 @@ export interface WorkspaceInfo {
   root?: string;
 }
 
+export interface ReadOptions {
+  token?: vscode.CancellationToken;
+  /**
+   * Operation to read at. When omitted, the current operation is used.
+   */
+  operationId?: string;
+}
+
 /**
  * Options for reading repository status.
  */
-export interface GetStatusOptions {
+export interface GetStatusOptions extends ReadOptions {
   /**
    * Return the cached status when available instead of querying jj.
    */
   useCache?: boolean;
-  token?: vscode.CancellationToken;
-  /**
-   * Operation to read status at. When omitted, the current operation is used.
-   */
-  operationId?: string;
   /**
    * Whether to pass `--ignore-working-copy` when reading untracked files: `true` never
    * snapshots the working copy, `false` does.
    */
   ignoreWorkingCopy?: boolean;
+}
+
+export interface LogOptions extends ReadOptions {
+  includeFiles?: boolean;
+}
+
+interface JJCommandReadOptions extends ReadOptions {
+  timeout?: number;
 }
 
 export interface GetLatestOperationIdOptions {
@@ -287,14 +298,15 @@ export class JJRepository {
     return spawnJJ(this.jjPath, finalArgs, options);
   }
 
-  spawnJJRead(args: string[], options: SpawnOptions, operationId?: string) {
+  spawnJJRead(args: string[], options: SpawnOptions & { operationId?: string }) {
     // Reads always run at a fixed operation so they cannot reconcile divergent operation heads
     // (reconciliation writes a new operation, which can cascade when several instances share the
     // repository). When no operationId is given, pin to "@" — this still loads the head operation
     // but never merges divergent heads; the resulting DivergentOperationsError is handled
     // centrally by runReadWithDivergenceHandling.
+    const { operationId, ...spawnOptions } = options;
     const atOp = operationId ?? "@";
-    return this.spawnJJ(["--ignore-working-copy", `--at-operation=${atOp}`, ...args], options);
+    return this.spawnJJ(["--ignore-working-copy", `--at-operation=${atOp}`, ...args], spawnOptions);
   }
 
   private jjCommand(
@@ -308,22 +320,15 @@ export class JJRepository {
     );
   }
 
-  private jjCommandRead(
-    args: string[],
-    options?: { token?: vscode.CancellationToken; timeout?: number },
-    operationId?: string,
-  ) {
+  private jjCommandRead(args: string[], { token, timeout, operationId }: JJCommandReadOptions = {}) {
     if (operationId) {
       // Explicit pin: the read cannot diverge, so no retry/backoff is needed.
-      return handleJJCommand(
-        this.spawnJJRead(args, { timeout: options?.timeout, cwd: this.repositoryRoot }, operationId),
-        options?.token,
-      );
+      return handleJJCommand(this.spawnJJRead(args, { timeout, cwd: this.repositoryRoot, operationId }), token);
     }
     // Unpinned read: spawnJJRead defaults to --at-operation=@, which never reconciles.
     // Reconciliation of divergent operations is handled separately to prevent
     // reconciliation cascades on shared repositories.
-    return this.runReadWithDivergenceHandling(args, options);
+    return this.runReadWithDivergenceHandling(args, { token, timeout });
   }
 
   /**
@@ -418,7 +423,7 @@ export class JJRepository {
     }
 
     const output = (
-      await this.jjCommandRead(["log", "-r", "@", "-T", STATUS_TEMPLATE, "--no-graph"], { token }, operationId)
+      await this.jjCommandRead(["log", "-r", "@", "-T", STATUS_TEMPLATE, "--no-graph"], { token, operationId })
     ).toString();
 
     const entry = JSON.parse(output.trim()) as {
@@ -492,8 +497,8 @@ export class JJRepository {
     return status;
   }
 
-  async fileList(token?: vscode.CancellationToken, operationId?: string) {
-    return (await this.jjCommandRead(["file", "list"], { token }, operationId)).toString().trim().split("\n");
+  async fileList(options: ReadOptions = {}) {
+    return (await this.jjCommandRead(["file", "list"], options)).toString().trim().split("\n");
   }
 
   /**
@@ -512,7 +517,7 @@ export class JJRepository {
   ): Promise<FileStatus[]> {
     const output = (
       ignoreWorkingCopy
-        ? await this.jjCommandRead(["status"], { token }, operationId)
+        ? await this.jjCommandRead(["status"], { token, operationId })
         : await this.jjCommand(["status"], { token })
     ).toString();
     return parseUntrackedFileStatuses(output, this.repositoryRoot);
@@ -532,8 +537,8 @@ export class JJRepository {
     return this.jjCommand(["file", "track", "--include-ignored", "--", ...relativePaths]);
   }
 
-  async show(rev: string, token?: vscode.CancellationToken, operationId?: string) {
-    const results = await this.showAll([rev], token, operationId);
+  async show(rev: string, options: ReadOptions = {}) {
+    const results = await this.showAll([rev], options);
     if (results.length > 1) {
       throw new Error("Multiple results found for the given revision.");
     }
@@ -555,11 +560,12 @@ export class JJRepository {
    * Runs `jj log -T SHOW_TEMPLATE --no-graph` for the given revsets, memoized per
    * (revsets, operation id).
    */
-  async showAll(revsets: string[], token?: vscode.CancellationToken, operationId?: string): Promise<Show[]> {
+  async showAll(revsets: string[], options: ReadOptions = {}): Promise<Show[]> {
+    const { operationId } = options;
     const memoOperationId = operationId ?? this.lastKnownOperationId;
     if (!memoOperationId) {
       // No operation id is known yet, so the result cannot be pinned (and safely memoized).
-      return this.showAllUncached(revsets, token, operationId);
+      return this.showAllUncached(revsets, options);
     }
     if (this.showMemoOperationId !== memoOperationId) {
       this.showMemo.clear();
@@ -570,7 +576,7 @@ export class JJRepository {
     if (memoized) {
       return memoized;
     }
-    const promise = this.showAllUncached(revsets, token, operationId).catch((error) => {
+    const promise = this.showAllUncached(revsets, options).catch((error) => {
       this.showMemo.delete(key);
       throw error;
     });
@@ -582,16 +588,11 @@ export class JJRepository {
    * Like {@link JJRepository.showAll}, but always spawns `jj log` without consulting (or
    * populating) the memo.
    */
-  private async showAllUncached(
-    revsets: string[],
-    token?: vscode.CancellationToken,
-    operationId?: string,
-  ): Promise<Show[]> {
+  private async showAllUncached(revsets: string[], options: ReadOptions = {}): Promise<Show[]> {
     const output = (
       await this.jjCommandRead(
         ["log", "-T", SHOW_TEMPLATE, "--no-graph", ...revsets.flatMap((revset) => ["-r", revset])],
-        { token },
-        operationId,
+        options,
       )
     ).toString();
 
@@ -1026,15 +1027,10 @@ export class JJRepository {
     await jjExit;
   }
 
-  async log(
-    rev: string,
-    limit: number = 100,
-    opts?: { includeFiles?: boolean },
-    operationId?: string,
-  ): Promise<LogEntry[]> {
-    const template = opts?.includeFiles ? buildLogTemplate({ includeFiles: true }) : LOG_TEMPLATE;
+  async log(rev: string, limit: number = 100, options: LogOptions = {}): Promise<LogEntry[]> {
+    const template = options.includeFiles ? buildLogTemplate({ includeFiles: true }) : LOG_TEMPLATE;
     const output = (
-      await this.jjCommandRead(["log", "-r", rev, "-n", limit.toString(), "-T", template], undefined, operationId)
+      await this.jjCommandRead(["log", "-r", rev, "-n", limit.toString(), "-T", template], options)
     ).toString();
 
     if (!output.trim()) {
@@ -1050,7 +1046,7 @@ export class JJRepository {
       entries.push(JSON.parse(line.slice(jsonStart)) as LogEntry);
     }
 
-    if (opts?.includeFiles) {
+    if (options.includeFiles) {
       for (const entry of entries) {
         entry.fileStatuses = parseFileStatuses(
           entry.diff_files ?? [],
@@ -1069,11 +1065,9 @@ export class JJRepository {
    * the changed files with their per-file added/removed line counts. The commit id pins the
    * content, so the data stays valid (and consistent) even while the change is rewritten.
    */
-  async getChangeDetails(commitId: string, token?: vscode.CancellationToken): Promise<ChangeDetails> {
+  async getChangeDetails(commitId: string, options: ReadOptions = {}): Promise<ChangeDetails> {
     const output = (
-      await this.jjCommandRead(["log", "-r", commitId, "-n", "1", "--no-graph", "-T", buildDetailsTemplate()], {
-        token,
-      })
+      await this.jjCommandRead(["log", "-r", commitId, "-n", "1", "--no-graph", "-T", buildDetailsTemplate()], options)
     ).toString();
 
     if (!output.trim()) {
@@ -1088,7 +1082,7 @@ export class JJRepository {
 
     const { fileStatuses } = this.parseFileStatuses(entry.diff_files ?? [], entry.conflicted_files ?? []);
     const lineCounts = parseGitDiffLineCounts(
-      (await this.jjCommandRead(["diff", "-r", commitId, "--git"], { token })).toString(),
+      (await this.jjCommandRead(["diff", "-r", commitId, "--git"], options)).toString(),
     );
 
     const changedFiles: ChangedFileDelta[] = fileStatuses.map((fileStatus) => {
@@ -1222,8 +1216,7 @@ export class JJRepository {
     const output = (
       await this.jjCommandRead(
         ["bookmark", "list", "-T", `if(remote != "" && tracked && !synced && remote != "git", name ++ "\\n", "")`],
-        undefined,
-        operationId,
+        { operationId },
       )
     )
       .toString()
@@ -1438,8 +1431,7 @@ export class JJRepository {
     const output = (
       await this.jjCommandRead(
         ["tag", "list", "-T", `if(remote != "" && tracked && !synced && remote != "git", name ++ "\\n", "")`],
-        undefined,
-        operationId,
+        { operationId },
       )
     )
       .toString()
@@ -1833,7 +1825,7 @@ export class JJRepository {
       return this.workspacesCache.workspaces;
     }
     const output = (
-      await this.jjCommandRead(["workspace", "list", "-T", WORKSPACE_LIST_TEMPLATE], undefined, operationId)
+      await this.jjCommandRead(["workspace", "list", "-T", WORKSPACE_LIST_TEMPLATE], { operationId })
     ).toString();
     const workspaces = output
       .trim()
@@ -1866,7 +1858,7 @@ export class JJRepository {
     // loudly instead, and prints an absolute path on jj 0.40+.
     let root: string;
     try {
-      root = (await this.jjCommandRead(["workspace", "root", "--name", name], undefined, operationId)).toString();
+      root = (await this.jjCommandRead(["workspace", "root", "--name", name], { operationId })).toString();
     } catch {
       // No such workspace, or its root is unrecorded/unresolvable.
       return undefined;
@@ -1947,8 +1939,7 @@ export class JJRepository {
     const output = (
       await this.jjCommandRead(
         ["operation", "log", "--limit", "10", "--no-graph", "-T", buildOperationTemplate(this.jjVersion)],
-        undefined,
-        operationId ?? "@",
+        { operationId: operationId ?? "@" },
       )
     ).toString();
 
@@ -2109,7 +2100,7 @@ export class JJRepository {
    * `commitId` must be a full (unabbreviated) commit id so the diff stays pinned across
    * concurrent repo updates.
    */
-  async getSplitFileEntries(commitId: string, token?: vscode.CancellationToken): Promise<SplitFileEntry[]> {
+  async getSplitFileEntries(commitId: string, options: ReadOptions = {}): Promise<SplitFileEntry[]> {
     const { summary, data } = await this.runDiffTool(
       ["diff", "-r", commitId],
       [],
@@ -2123,7 +2114,7 @@ export class JJRepository {
     const { left: leftSnapshot, right: rightSnapshot } = data;
 
     const conflictedPaths = new Set(
-      (await this.getConflictedFilePaths(commitId, token)).map((conflictedPath) =>
+      (await this.getConflictedFilePaths(commitId, options)).map((conflictedPath) =>
         normalizePath(joinRepositoryPath(this.repositoryRoot, toForwardSlashes(conflictedPath))),
       ),
     );
@@ -2174,9 +2165,9 @@ export class JJRepository {
   }
 
   /** Returns the repo-relative paths of the files conflicted in the commit `commitId`. */
-  private async getConflictedFilePaths(commitId: string, token?: vscode.CancellationToken): Promise<string[]> {
+  private async getConflictedFilePaths(commitId: string, options: ReadOptions = {}): Promise<string[]> {
     const output = (
-      await this.jjCommandRead(["log", "-r", commitId, "--no-graph", "-T", CONFLICTED_FILES_TEMPLATE], { token })
+      await this.jjCommandRead(["log", "-r", commitId, "--no-graph", "-T", CONFLICTED_FILES_TEMPLATE], options)
     ).toString();
     const trimmed = output.trim();
     if (!trimmed) {
