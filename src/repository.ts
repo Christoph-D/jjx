@@ -15,7 +15,7 @@ import {
   CONFLICTED_FILES_TEMPLATE,
   WORKSPACE_LIST_TEMPLATE,
 } from "./template-builder";
-import spawn from "cross-spawn";
+import { spawn } from "cross-spawn";
 import type { ChildProcess } from "child_process";
 import { ImmutableError, convertJJErrors } from "./errors";
 import {

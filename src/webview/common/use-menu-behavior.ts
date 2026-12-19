@@ -25,7 +25,7 @@ export interface MenuAnchor {
  * positioned and made visible, e.g. to measure submenus against the final position.
  */
 export function useMenuBehavior(
-  ref: RefObject<HTMLElement>,
+  ref: RefObject<HTMLElement | null>,
   state: MenuAnchor | null,
   close: () => void,
   onPositioned?: () => void,

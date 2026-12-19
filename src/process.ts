@@ -1,4 +1,4 @@
-import spawn from "cross-spawn";
+import { spawn } from "cross-spawn";
 import type { ChildProcess, SpawnOptions as NodeSpawnOptions } from "child_process";
 import * as vscode from "vscode";
 import { logger } from "./logger";

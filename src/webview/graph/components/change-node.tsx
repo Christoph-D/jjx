@@ -55,7 +55,7 @@ interface Props {
   change: ChangeNode;
   index: number;
   nodeData: LaneNode | null;
-  changeIdRef?: RefObject<HTMLDivElement>;
+  changeIdRef?: RefObject<HTMLDivElement | null>;
   compact: boolean;
   showingFiles: boolean;
 }
