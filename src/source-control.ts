@@ -1,6 +1,5 @@
 import path from "path";
 import os from "os";
-import fs from "fs";
 import * as vscode from "vscode";
 import { resolveRev, toJJUri } from "./uri";
 import { diffKey, interdiffKey, type JJDecorationProvider } from "./decoration-provider";
@@ -15,6 +14,7 @@ import {
   normalizePath,
 } from "./utils";
 import { asRealPath, resolveRepositoryPath, toWorkspaceSpelling } from "./workspace-paths";
+import { resolveOpStoreDir } from "./op-store";
 import { JJFileSystemProvider } from "./file-system-provider";
 import { getConfigArgs, getJJPath, getAutoSnapshot } from "./config";
 import { collectProcessOutput, spawnJJ, CancelledError } from "./process";
@@ -518,43 +518,26 @@ class RepositorySourceControlManager {
     }
     this.watcherSubscriptions = [];
 
-    const jjRepoPath = path.join(this.repositoryRoot, ".jj/repo");
-    let jjRootRepoPath: string;
-    // In jj workspaces, .jj/repo is a regular file pointing to the real repo. The path it contains is
-    // relative to the workspace's .jj directory.
-    try {
-      const stats = fs.statSync(jjRepoPath);
-      if (stats.isFile()) {
-        jjRootRepoPath = path.resolve(path.dirname(jjRepoPath), fs.readFileSync(jjRepoPath, "utf-8").trim());
-      } else {
-        jjRootRepoPath = jjRepoPath;
-      }
-    } catch {
-      jjRootRepoPath = jjRepoPath;
-    }
+    const opStore = resolveOpStoreDir(path.join(this.repositoryRoot, ".jj/repo"));
+    if ("dir" in opStore) {
+      const opstoreWatcher = vscode.workspace.createFileSystemWatcher(new vscode.RelativePattern(opStore.dir, "*"));
+      this.watcherSubscriptions.push(opstoreWatcher);
 
-    const opStoreOperationsDir = path.join(jjRootRepoPath, "op_store/operations");
-    if (!fs.existsSync(opStoreOperationsDir)) {
+      const opstoreChangedWatchEvent = anyEvent(
+        opstoreWatcher.onDidCreate,
+        opstoreWatcher.onDidChange,
+        opstoreWatcher.onDidDelete,
+      );
+      opstoreChangedWatchEvent(() => this.handleWatcherEvent(), undefined, this.watcherSubscriptions);
+    } else {
       logger.warn(
-        `Operation store directory not found for ${this.repositoryRoot}, repository changes may not be detected: ` +
-          opStoreOperationsDir,
+        `Not watching the operation store of ${this.repositoryRoot}: ${opStore.problem}. ` +
+          "Operations will only be noticed by polling.",
       );
     }
 
-    const opstoreWatcher = vscode.workspace.createFileSystemWatcher(
-      new vscode.RelativePattern(opStoreOperationsDir, "*"),
-    );
-    this.watcherSubscriptions.push(opstoreWatcher);
-
     const repoWatcher = vscode.workspace.createFileSystemWatcher("**/*");
     this.watcherSubscriptions.push(repoWatcher);
-
-    const opstoreChangedWatchEvent = anyEvent(
-      opstoreWatcher.onDidCreate,
-      opstoreWatcher.onDidChange,
-      opstoreWatcher.onDidDelete,
-    );
-    opstoreChangedWatchEvent(() => this.handleWatcherEvent(), undefined, this.watcherSubscriptions);
 
     const repoChangedWatchEvent = filterEvent(
       anyEvent(repoWatcher.onDidCreate, repoWatcher.onDidChange, repoWatcher.onDidDelete),
