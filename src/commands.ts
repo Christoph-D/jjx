@@ -96,7 +96,7 @@ function getRequiredRepoFromGroup(state: ExtensionState, resourceGroup: vscode.S
 }
 
 async function selectParentChange(repository: JJRepository): Promise<{ changeId: ChangeId } | undefined> {
-  const status = await repository.getStatus(true);
+  const status = await repository.getStatus({ useCache: true });
 
   if (status.parentChanges.length === 0) {
     throw new Error("No parent changes found");
@@ -849,7 +849,7 @@ export function registerInitCommands(state: ExtensionState): void {
         return;
       }
       const repository = getRequiredRepoFromGroup(state, resourceGroup);
-      const status = await repository.getStatus(true);
+      const status = await repository.getStatus({ useCache: true });
 
       const parentChange = status.parentChanges.find((change) => change.changeId.changeId === resourceGroup.id);
       if (parentChange === undefined) {
@@ -909,7 +909,7 @@ export function registerInitCommands(state: ExtensionState): void {
         return;
       }
       const repository = getRequiredRepoFromGroup(state, resourceGroup);
-      const status = await repository.getStatus(true);
+      const status = await repository.getStatus({ useCache: true });
 
       const parentChange = status.parentChanges.find((change) => change.changeId.changeId === resourceGroup.id);
       if (parentChange === undefined) {
@@ -1266,7 +1266,7 @@ export function registerInitCommands(state: ExtensionState): void {
           // No child changes or error, continue with just parents
         }
 
-        const status = await repository.getStatus(true);
+        const status = await repository.getStatus({ useCache: true });
         for (const parent of status.parentChanges) {
           items.push({
             label: `$(arrow-down) Parent: ${formatChangeIdShort(parent.changeId)}`,

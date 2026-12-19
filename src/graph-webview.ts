@@ -157,7 +157,7 @@ export class JJGraphWebview implements vscode.WebviewViewProvider {
             if (message.changeId === rootChangeId) {
               return;
             }
-            const status = await repo.getStatus(true);
+            const status = await repo.getStatus({ useCache: true });
             if (message.changeId === status.workingCopy.changeId.changeId) {
               return;
             }
@@ -1049,7 +1049,7 @@ export class JJGraphWebview implements vscode.WebviewViewProvider {
       };
       this.postMessageToWebview(msg);
       try {
-        await this.repository.getStatus(false, undefined, operationId, ignoreWorkingCopy);
+        await this.repository.getStatus({ operationId, ignoreWorkingCopy });
       } catch {
         // best effort — don't let cache update failure affect the graph
       }

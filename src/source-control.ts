@@ -681,7 +681,11 @@ class RepositorySourceControlManager {
       return;
     }
     if (this.operationId !== latestOperationId || forceRefresh === "force") {
-      const status = await this.repository.getStatus(false, token, latestOperationId, !snapshot);
+      const status = await this.repository.getStatus({
+        token,
+        operationId: latestOperationId,
+        ignoreWorkingCopy: !snapshot,
+      });
 
       if (token.isCancellationRequested) {
         return;

@@ -112,6 +112,26 @@ export interface WorkspaceInfo {
   root?: string;
 }
 
+/**
+ * Options for reading repository status.
+ */
+export interface GetStatusOptions {
+  /**
+   * Return the cached status when available instead of querying jj.
+   */
+  useCache?: boolean;
+  token?: vscode.CancellationToken;
+  /**
+   * Operation to read status at. When omitted, the current operation is used.
+   */
+  operationId?: string;
+  /**
+   * Whether to pass `--ignore-working-copy` when reading untracked files: `true` never
+   * snapshots the working copy, `false` does.
+   */
+  ignoreWorkingCopy?: boolean;
+}
+
 export class JJRepository {
   statusCache: RepositoryStatus | undefined;
   gitFetchPromise: Promise<ProcessOutput> | undefined;
@@ -374,12 +394,12 @@ export class JJRepository {
    * Note: unless `ignoreWorkingCopy` is set, the untracked-files portion of the status may snapshot
    * the working copy (see {@link JJRepository.getUntrackedFiles}).
    */
-  async getStatus(
+  async getStatus({
     useCache = false,
-    token?: vscode.CancellationToken,
-    operationId?: string,
+    token,
+    operationId,
     ignoreWorkingCopy = false,
-  ): Promise<RepositoryStatus> {
+  }: GetStatusOptions = {}): Promise<RepositoryStatus> {
     if (useCache && this.statusCache) {
       return this.statusCache;
     }
