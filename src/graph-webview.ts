@@ -204,7 +204,7 @@ export class JJGraphWebview implements vscode.WebviewViewProvider {
               );
               if (choice) {
                 try {
-                  await repo.moveBookmark(message.bookmark, message.targetChangeId, true);
+                  await repo.moveBookmark(message.bookmark, message.targetChangeId, { allowBackwards: true });
                   await this.refresh();
                 } catch (retryError: unknown) {
                   showErrorMessage("Failed to move bookmark", retryError);

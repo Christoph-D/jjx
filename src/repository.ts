@@ -137,6 +137,14 @@ export interface GetLatestOperationIdOptions {
   token?: vscode.CancellationToken;
 }
 
+export interface MoveBookmarkOptions {
+  allowBackwards?: boolean;
+}
+
+export interface GetTrackingRemotesOptions {
+  unsyncedOnly?: boolean;
+}
+
 export class JJRepository {
   statusCache: RepositoryStatus | undefined;
   gitFetchPromise: Promise<ProcessOutput> | undefined;
@@ -1151,7 +1159,7 @@ export class JJRepository {
     return this.jjCommand(["edit", "-r", rev, ...(ignoreImmutable ? ["--ignore-immutable"] : [])]);
   }
 
-  async moveBookmark(bookmark: string, targetRev: string, allowBackwards = false) {
+  async moveBookmark(bookmark: string, targetRev: string, { allowBackwards = false }: MoveBookmarkOptions = {}) {
     return this.jjCommand([
       "bookmark",
       "move",
@@ -1175,7 +1183,7 @@ export class JJRepository {
   }
 
   async pushBookmark(bookmark: string): Promise<string[]> {
-    const remotes = await this.getBookmarkTrackingRemotes(bookmark, true);
+    const remotes = await this.getBookmarkTrackingRemotes(bookmark, { unsyncedOnly: true });
     if (remotes.length === 0) {
       return [];
     }
@@ -1226,7 +1234,10 @@ export class JJRepository {
     return new Set(this.splitLines(output));
   }
 
-  async getBookmarkTrackingRemotes(bookmark: string, unsyncedOnly = false): Promise<string[]> {
+  async getBookmarkTrackingRemotes(
+    bookmark: string,
+    { unsyncedOnly = false }: GetTrackingRemotesOptions = {},
+  ): Promise<string[]> {
     const filter = unsyncedOnly ? "tracked && !synced" : "tracked";
     const output = (
       await this.jjCommandRead([
@@ -1439,7 +1450,10 @@ export class JJRepository {
     return new Set(this.splitLines(output));
   }
 
-  async getTagTrackingRemotes(tag: string, unsyncedOnly = false): Promise<string[]> {
+  async getTagTrackingRemotes(
+    tag: string,
+    { unsyncedOnly = false }: GetTrackingRemotesOptions = {},
+  ): Promise<string[]> {
     const filter = unsyncedOnly ? "tracked && !synced" : "tracked";
     const output = (
       await this.jjCommandRead([
@@ -1485,7 +1499,7 @@ export class JJRepository {
   }
 
   async pushTag(tag: string): Promise<string[]> {
-    const remotes = await this.getTagTrackingRemotes(tag, true);
+    const remotes = await this.getTagTrackingRemotes(tag, { unsyncedOnly: true });
     if (remotes.length === 0) {
       return [];
     }
