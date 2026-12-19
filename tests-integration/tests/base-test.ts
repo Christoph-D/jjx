@@ -477,16 +477,30 @@ async function increaseJJVisibleSize(workbox: Page) {
   await workbox.keyboard.press(`${mod}+Alt+b`);
 
   // Make the jj graph larger
-  const sash = workbox.locator(".monaco-sash.horizontal.maximum").first();
-  const sashBox = await sash.boundingBox();
-  if (sashBox) {
-    const sashCenterX = sashBox.x + sashBox.width / 2;
-    const sashCenterY = sashBox.y + sashBox.height / 2;
-    await workbox.mouse.move(sashCenterX, sashCenterY);
-    await workbox.mouse.down();
-    await workbox.mouse.move(sashCenterX, sashCenterY - 300);
-    await workbox.mouse.up();
+  await dragSash(workbox, workbox.locator(".monaco-sash.horizontal.maximum").first(), 0, -300);
+}
+
+async function dragSash(page: Page, sash: Locator, dx: number, dy: number) {
+  const box = await sash.boundingBox();
+  if (!box) {
+    return;
   }
+  const x = box.x + box.width / 2;
+  const y = box.y + box.height / 2;
+  await page.mouse.move(x, y);
+  await page.mouse.down();
+  await page.mouse.move(x + dx, y + dy, { steps: 10 });
+  await page.mouse.up();
+}
+
+// Widens the sidebar by dragging the sash between it and the editor area.
+export async function widenSidebar(workbox: Page, pixels: number) {
+  await dragSash(workbox, workbox.locator(".monaco-sash.vertical:not(.disabled)").first(), pixels, 0);
+}
+
+// Shrinks the JJ Graph view by dragging the sash above it down.
+export async function shrinkJJGraphView(workbox: Page, pixels: number) {
+  await dragSash(workbox, workbox.locator(".sidebar .monaco-sash.horizontal:not(.disabled)").first(), 0, pixels);
 }
 
 async function readLogFile(filePath: string): Promise<string | null> {
