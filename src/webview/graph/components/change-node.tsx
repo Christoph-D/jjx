@@ -124,20 +124,20 @@ export function ChangeNodeRow({ change, index, nodeData, changeIdRef, compact, s
   };
 
   const handleMouseEnter = (e: MouseEvent) => {
+    const id: string = getUniqueId(change);
     if (!isDragging.value) {
       const childIds: string[] = [];
       for (const c of currentChanges.value) {
-        if (change.branchType !== "~" && c.parentChangeIds?.includes(change.id.changeId)) {
+        if (c.parentChangeIds?.some((parentId) => parentId === id)) {
           childIds.push(getUniqueId(c));
         }
       }
-      const id = getUniqueId(change);
       connectedHighlight.value = {
         focalId: id,
         connectedIds: new Set([id, ...(change.parentChangeIds ?? []), ...childIds]),
       };
     }
-    hoveredChangeId.value = getUniqueId(change);
+    hoveredChangeId.value = id;
     tryStartTooltip(e);
   };
 
