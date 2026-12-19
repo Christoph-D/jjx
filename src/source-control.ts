@@ -520,11 +520,12 @@ class RepositorySourceControlManager {
 
     const jjRepoPath = path.join(this.repositoryRoot, ".jj/repo");
     let jjRootRepoPath: string;
-    // In jj workspaces, .jj/repo is a regular file pointing to the real repo.
+    // In jj workspaces, .jj/repo is a regular file pointing to the real repo. The path it contains is
+    // relative to the workspace's .jj directory.
     try {
       const stats = fs.statSync(jjRepoPath);
       if (stats.isFile()) {
-        jjRootRepoPath = fs.readFileSync(jjRepoPath, "utf-8").trim();
+        jjRootRepoPath = path.resolve(path.dirname(jjRepoPath), fs.readFileSync(jjRepoPath, "utf-8").trim());
       } else {
         jjRootRepoPath = jjRepoPath;
       }
@@ -532,8 +533,16 @@ class RepositorySourceControlManager {
       jjRootRepoPath = jjRepoPath;
     }
 
+    const opStoreOperationsDir = path.join(jjRootRepoPath, "op_store/operations");
+    if (!fs.existsSync(opStoreOperationsDir)) {
+      logger.warn(
+        `Operation store directory not found for ${this.repositoryRoot}, repository changes may not be detected: ` +
+          opStoreOperationsDir,
+      );
+    }
+
     const opstoreWatcher = vscode.workspace.createFileSystemWatcher(
-      new vscode.RelativePattern(path.join(jjRootRepoPath, "op_store/operations"), "*"),
+      new vscode.RelativePattern(opStoreOperationsDir, "*"),
     );
     this.watcherSubscriptions.push(opstoreWatcher);
 
