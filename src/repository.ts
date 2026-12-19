@@ -368,7 +368,18 @@ export class JJRepository {
     return operationId;
   }
 
-  async getStatus(useCache = false, token?: vscode.CancellationToken, operationId?: string): Promise<RepositoryStatus> {
+  /**
+   * Returns the status of the working copy and its parents as of `operationId`.
+   *
+   * Note: unless `ignoreWorkingCopy` is set, the untracked-files portion of the status may snapshot
+   * the working copy (see {@link JJRepository.getUntrackedFiles}).
+   */
+  async getStatus(
+    useCache = false,
+    token?: vscode.CancellationToken,
+    operationId?: string,
+    ignoreWorkingCopy = false,
+  ): Promise<RepositoryStatus> {
     if (useCache && this.statusCache) {
       return this.statusCache;
     }
@@ -409,7 +420,7 @@ export class JJRepository {
 
     const { fileStatuses, conflictedFiles } = this.parseFileStatuses(entry.diff_files, entry.conflicted_files);
 
-    const untrackedFiles = await this.getUntrackedFiles(token);
+    const untrackedFiles = await this.getUntrackedFiles(token, operationId, ignoreWorkingCopy);
 
     const maxPrefixLength = maxChangeIdPrefixLength([
       entry.change_id_shortest,
@@ -454,13 +465,23 @@ export class JJRepository {
 
   /**
    * Returns the untracked files in the working copy, parsed from the
-   * "Untracked paths:" section of `jj status`. Unlike the diff-based status,
-   * this requires snapshotting the working copy (no `--ignore-working-copy`),
-   * since untracked files (e.g. files exceeding the max file size, or excluded
-   * by `snapshot.auto-track`) are only surfaced by the snapshot.
+   * "Untracked paths:" section of `jj status`. Without `ignoreWorkingCopy`, this
+   * snapshots the working copy (no `--ignore-working-copy`), since new untracked
+   * files (e.g. files exceeding the max file size, or excluded by
+   * `snapshot.auto-track`) are only surfaced by the snapshot. With
+   * `ignoreWorkingCopy`, nothing is written and the untracked paths recorded by
+   * the latest snapshot are returned.
    */
-  async getUntrackedFiles(token?: vscode.CancellationToken): Promise<FileStatus[]> {
-    const output = (await this.jjCommand(["status"], { token })).toString();
+  async getUntrackedFiles(
+    token?: vscode.CancellationToken,
+    operationId?: string,
+    ignoreWorkingCopy = false,
+  ): Promise<FileStatus[]> {
+    const output = (
+      ignoreWorkingCopy
+        ? await this.jjCommandRead(["status"], { token }, operationId)
+        : await this.jjCommand(["status"], { token })
+    ).toString();
     return parseUntrackedFileStatuses(output, this.repositoryRoot);
   }
 

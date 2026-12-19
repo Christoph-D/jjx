@@ -16,7 +16,7 @@ import {
 } from "./utils";
 import { asRealPath, resolveRepositoryPath, toWorkspaceSpelling } from "./workspace-paths";
 import { JJFileSystemProvider } from "./file-system-provider";
-import { getConfigArgs, getJJPath } from "./config";
+import { getConfigArgs, getJJPath, getAutoSnapshot } from "./config";
 import { collectProcessOutput, spawnJJ, CancelledError } from "./process";
 import { extensionDir } from "./config";
 import { JJRepository } from "./repository";
@@ -648,9 +648,13 @@ class RepositorySourceControlManager {
    * This should never be called concurrently.
    */
   async checkForUpdatesUnsafe(token: vscode.CancellationToken, forceRefresh: ForceRefresh) {
+    // Only an explicit refresh snapshots the working copy; automatic refreshes (polling, file
+    // watcher) do so only if jjx.autoSnapshot is enabled. Without a snapshot, jj never
+    // reports a stale working copy, so stale handling below is limited to snapshotting refreshes.
+    const snapshot = forceRefresh === "force" || getAutoSnapshot(this.repositoryRoot);
     let latestOperationId: string;
     try {
-      latestOperationId = await this.repository.getLatestOperationId(false, token);
+      latestOperationId = await this.repository.getLatestOperationId(!snapshot, token);
       if (token.isCancellationRequested) {
         return;
       }
@@ -677,7 +681,7 @@ class RepositorySourceControlManager {
       return;
     }
     if (this.operationId !== latestOperationId || forceRefresh === "force") {
-      const status = await this.repository.getStatus(false, token, latestOperationId);
+      const status = await this.repository.getStatus(false, token, latestOperationId, !snapshot);
 
       if (token.isCancellationRequested) {
         return;

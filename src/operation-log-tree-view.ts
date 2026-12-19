@@ -1,5 +1,7 @@
 import { EventEmitter, TreeDataProvider, TreeItem, Event, TreeView, window, MarkdownString } from "vscode";
 import { JJRepository, Operation } from "./repository";
+import { getAutoSnapshot } from "./config";
+import type { RefreshOptions } from "./graph-webview";
 import path from "path";
 
 export class OperationLogManager {
@@ -22,8 +24,8 @@ export class OperationLogManager {
     this.operationLogTreeView.title = `Operation Log (${path.basename(repo.repositoryRoot)})`;
   }
 
-  async refresh(operationId?: string) {
-    await this.operationLogTreeDataProvider.refresh(operationId);
+  async refresh(options: RefreshOptions = {}) {
+    await this.operationLogTreeDataProvider.refresh(options);
   }
 
   dispose() {
@@ -59,12 +61,18 @@ export class OperationLogTreeDataProvider implements TreeDataProvider<unknown> {
     return this.operationTreeItems;
   }
 
-  async refresh(providedOperationId?: string) {
+  /**
+   * Like the graph view's refresh: without `options.operationId`, resolving the latest operation
+   * snapshots the working copy unless `options.ignoreWorkingCopy` is `true`; see
+   * {@link RefreshOptions} for the default.
+   */
+  async refresh(options: RefreshOptions = {}) {
     if (!this.selectedRepository) {
       return;
     }
     const repo = this.selectedRepository;
-    const operationId = providedOperationId ?? (await repo.getLatestOperationId(false));
+    const ignoreWorkingCopy = options.ignoreWorkingCopy ?? !getAutoSnapshot(repo.repositoryRoot);
+    const operationId = options.operationId ?? (await repo.getLatestOperationId(ignoreWorkingCopy));
     const prev = this.operationTreeItems;
     const operations = await repo.operationLog(operationId);
     this.operationTreeItems = operations.map((op) => new OperationTreeItem(op, repo.repositoryRoot));

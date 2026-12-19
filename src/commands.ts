@@ -987,7 +987,7 @@ export function registerInitCommands(state: ExtensionState): void {
     "jj.refreshGraphWebview",
     async () => {
       state.workspaceSCM.resetWatchers();
-      await state.graphWebview!.refresh();
+      await state.graphWebview!.refresh({ ignoreWorkingCopy: false });
     },
     { errorPrefix: "Failed to refresh graph" },
   );
@@ -1040,7 +1040,7 @@ export function registerInitCommands(state: ExtensionState): void {
 
   registerCommand(context, "jj.refreshOperationLog", async () => {
     state.workspaceSCM.resetWatchers();
-    await state.operationLogManager!.refresh();
+    await state.operationLogManager!.refresh({ ignoreWorkingCopy: false });
   });
 
   context.subscriptions.push(

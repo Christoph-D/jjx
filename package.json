@@ -934,6 +934,12 @@
           "description": "Automatically run 'jj workspace update-stale' when the working copy is stale",
           "scope": "resource"
         },
+        "jjx.autoSnapshot": {
+          "type": "boolean",
+          "default": true,
+          "description": "When disabled, snapshot the working copy only on explicit operations. When enabled, snapshot the working copy automatically on any file changes.",
+          "scope": "resource"
+        },
         "jjx.showChangedFiles": {
           "type": "boolean",
           "default": false,

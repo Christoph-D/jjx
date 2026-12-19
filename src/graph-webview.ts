@@ -27,7 +27,7 @@ import {
 } from "./graph-protocol";
 import { classifyEdges, insertSyntheticNodes, getUniqueEntryId } from "./elided-edges";
 import { logger } from "./logger";
-import { getLogRevset, getElidedVisibleImmutableParents } from "./config";
+import { getLogRevset, getElidedVisibleImmutableParents, getAutoSnapshot } from "./config";
 import { DEFAULT_LOG_LIMIT } from "./constants";
 import { SplitWebview } from "./split-webview";
 import { toJJUri } from "./uri";
@@ -42,6 +42,21 @@ export interface GraphSelection {
   // content they show even while the change is being rewritten.
   commitId: string;
   currentWorkingCopy: boolean;
+}
+
+export interface RefreshOptions {
+  /**
+   * Operation to show. When omitted, the latest operation is resolved with
+   * `JJRepository.getLatestOperationId(ignoreWorkingCopy)`, which is the step that may snapshot.
+   */
+  operationId?: string;
+  /**
+   * Whether to pass `--ignore-working-copy` when resolving the latest operation (and for the status
+   * read): `true` never snapshots the working copy, `false` does. When omitted, it is the opposite
+   * of `jjx.autoSnapshot`, so refreshes that are not explicit never write an operation while the
+   * setting is disabled; explicit refresh commands pass `false`.
+   */
+  ignoreWorkingCopy?: boolean;
 }
 
 type Message = WebviewToExtensionMessage;
@@ -900,13 +915,19 @@ export class JJGraphWebview implements vscode.WebviewViewProvider {
     await vscode.commands.executeCommand("setContext", "jjGraphView.elidingActive", effectiveEliding);
   }
 
-  public async refresh(providedOperationId?: string) {
+  /**
+   * Refreshes the graph at `options.operationId`, or at the latest operation when omitted. Resolving
+   * the latest operation (and the status read at the end) snapshots the working copy unless
+   * `options.ignoreWorkingCopy` is `true`; see {@link RefreshOptions} for the default.
+   */
+  public async refresh(options: RefreshOptions = {}) {
     if (!this.panel || !this.repository) {
       return;
     }
 
     try {
-      const operationId = providedOperationId ?? (await this.repository.getLatestOperationId(false));
+      const ignoreWorkingCopy = options.ignoreWorkingCopy ?? !getAutoSnapshot(this.repository.repositoryRoot);
+      const operationId = options.operationId ?? (await this.repository.getLatestOperationId(ignoreWorkingCopy));
       this.repository.resetAutoUpdateStaleAttempted();
       const config = vscode.workspace.getConfiguration("jjx");
       const graphStyle = config.get<string>("graphStyle") || "full";
@@ -1028,7 +1049,7 @@ export class JJGraphWebview implements vscode.WebviewViewProvider {
       };
       this.postMessageToWebview(msg);
       try {
-        await this.repository.getStatus(false, undefined, operationId);
+        await this.repository.getStatus(false, undefined, operationId, ignoreWorkingCopy);
       } catch {
         // best effort — don't let cache update failure affect the graph
       }
