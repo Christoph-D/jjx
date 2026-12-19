@@ -3,30 +3,49 @@ import fs from "fs";
 import path from "path";
 
 const vscodePathFile = path.join(__dirname, ".vscode-path");
+const vscodeVersionFile = path.join(__dirname, "vscode-version.json");
 const MAX_AGE_MS = 3 * 24 * 60 * 60 * 1000;
 
-function isVscodePathValid(): boolean {
+type VscodeInfo = {
+  version: string;
+  path: string;
+};
+
+function readVscodeVersion(): string {
+  return (JSON.parse(fs.readFileSync(vscodeVersionFile, "utf-8")) as { version: string }).version;
+}
+
+function readVscodeInfo(): VscodeInfo | undefined {
   if (!fs.existsSync(vscodePathFile)) {
-    return false;
+    return undefined;
   }
   const stats = fs.statSync(vscodePathFile);
-  const ageMs = Date.now() - stats.mtimeMs;
-  return ageMs <= MAX_AGE_MS;
+  if (Date.now() - stats.mtimeMs > MAX_AGE_MS) {
+    return undefined;
+  }
+  try {
+    const info = JSON.parse(fs.readFileSync(vscodePathFile, "utf-8")) as Partial<VscodeInfo>;
+    if (typeof info.version !== "string" || typeof info.path !== "string") {
+      return undefined;
+    }
+    return { version: info.version, path: info.path };
+  } catch {
+    return undefined;
+  }
 }
 
 export default async () => {
-  if (isVscodePathValid()) {
-    const vscodePath = fs.readFileSync(vscodePathFile, "utf-8").trim();
-    console.log(`Using existing vscode binary: ${vscodePath}`);
+  const version = readVscodeVersion();
+  const info = readVscodeInfo();
+  if (info && info.version === version && fs.existsSync(info.path)) {
+    console.log(`Using existing vscode binary: ${info.path}`);
     return;
   }
-  const version = (
-    JSON.parse(fs.readFileSync(path.join(__dirname, "vscode-version.json"), "utf-8")) as { version: string }
-  ).version;
   const vscodePath = await downloadAndUnzipVSCode(version);
-  await fs.promises.writeFile(vscodePathFile, vscodePath);
+  await fs.promises.writeFile(vscodePathFile, JSON.stringify({ version, path: vscodePath }));
 };
 
 export function getVscodePath(): string {
-  return fs.readFileSync(vscodePathFile, "utf-8").trim();
+  const info = JSON.parse(fs.readFileSync(vscodePathFile, "utf-8")) as VscodeInfo;
+  return info.path;
 }
