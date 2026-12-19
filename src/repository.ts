@@ -661,15 +661,25 @@ export class JJRepository {
     return this.withEditorRecovery((sessionId) =>
       this.retryWithImmutable(
         rev,
-        () => this.describe(rev, message, false, sessionId),
-        () => this.describe(rev, message, true, sessionId),
+        () => this.describe({ rev, message, sessionId }),
+        () => this.describe({ rev, message, ignoreImmutable: true, sessionId }),
         undefined,
         "Describe Immutable Change",
       ),
     );
   }
 
-  private async describe(rev: FullChangeId | "@", message?: string, ignoreImmutable = false, sessionId?: string) {
+  private async describe({
+    rev,
+    message,
+    ignoreImmutable = false,
+    sessionId,
+  }: {
+    rev: FullChangeId | "@";
+    message?: string;
+    ignoreImmutable?: boolean;
+    sessionId?: string;
+  }) {
     return (
       await this.jjCommand(
         ["describe", ...(message ? ["-m", message] : []), rev, ...(ignoreImmutable ? ["--ignore-immutable"] : [])],
@@ -1142,14 +1152,14 @@ export class JJRepository {
   async editRetryImmutable(rev: FullChangeId | "@") {
     return this.retryWithImmutable(
       rev,
-      () => this.edit(rev),
-      () => this.edit(rev, true),
+      () => this.edit({ rev }),
+      () => this.edit({ rev, ignoreImmutable: true }),
       undefined,
       "Edit Immutable Change",
     );
   }
 
-  private async edit(rev: FullChangeId | "@", ignoreImmutable = false) {
+  private async edit({ rev, ignoreImmutable = false }: { rev: FullChangeId | "@"; ignoreImmutable?: boolean }) {
     return this.jjCommand(["edit", "-r", rev, ...(ignoreImmutable ? ["--ignore-immutable"] : [])]);
   }
 
@@ -1535,8 +1545,8 @@ export class JJRepository {
   async abandonRetryImmutable(rev: FullChangeId, customMessage?: string) {
     return this.retryWithImmutable(
       rev,
-      () => this.abandon([rev]),
-      () => this.abandon([rev], true),
+      () => this.abandon({ revs: [rev] }),
+      () => this.abandon({ revs: [rev], ignoreImmutable: true }),
       customMessage,
       "Abandon Immutable Change",
     );
@@ -1545,8 +1555,8 @@ export class JJRepository {
   async abandonRetryImmutableMultiple(revs: FullChangeId[], customMessage?: string) {
     return this.retryWithImmutable(
       revs[0] ?? "@", // ignored because custom_message is set
-      () => this.abandon(revs),
-      () => this.abandon(revs, true),
+      () => this.abandon({ revs }),
+      () => this.abandon({ revs, ignoreImmutable: true }),
       customMessage,
       "Abandon Immutable Changes",
     );
@@ -1585,18 +1595,24 @@ export class JJRepository {
     }
   }
 
-  private async abandon(revs: FullChangeId[], ignoreImmutable = false) {
+  private async abandon({ revs, ignoreImmutable = false }: { revs: FullChangeId[]; ignoreImmutable?: boolean }) {
     const revset = revs.join("|");
     return this.jjCommand(["abandon", "-r", revset, ...(ignoreImmutable ? ["--ignore-immutable"] : [])]);
   }
 
-  private async rebase(
-    sources: FullChangeId[],
-    destination: FullChangeId,
-    mode: "onto" | "after" | "before",
+  private async rebase({
+    sources,
+    destination,
+    mode,
     withDescendants = false,
     ignoreImmutable = false,
-  ) {
+  }: {
+    sources: FullChangeId[];
+    destination: FullChangeId;
+    mode: "onto" | "after" | "before";
+    withDescendants?: boolean;
+    ignoreImmutable?: boolean;
+  }) {
     const source = sources.join("|");
     const sourceFlag = withDescendants ? "-s" : "-r";
     const flag = mode === "onto" ? "-o" : mode === "after" ? "-A" : "-B";
@@ -1618,14 +1634,22 @@ export class JJRepository {
   ) {
     return this.retryWithImmutable(
       sources[0] ?? "@",
-      () => this.rebase(sources, destination, mode, withDescendants),
-      () => this.rebase(sources, destination, mode, withDescendants, true),
+      () => this.rebase({ sources, destination, mode, withDescendants }),
+      () => this.rebase({ sources, destination, mode, withDescendants, ignoreImmutable: true }),
       "This rebase modifies one or more immutable commits, are you sure?",
       "Modify Immutable Change",
     );
   }
 
-  private async rebaseAddParent(source: FullChangeId, destination: FullChangeId, ignoreImmutable = false) {
+  private async rebaseAddParent({
+    source,
+    destination,
+    ignoreImmutable = false,
+  }: {
+    source: FullChangeId;
+    destination: FullChangeId;
+    ignoreImmutable?: boolean;
+  }) {
     return this.jjCommand([
       "rebase",
       "--source",
@@ -1641,14 +1665,22 @@ export class JJRepository {
   async rebaseAddParentRetryImmutable(source: FullChangeId, destination: FullChangeId) {
     return this.retryWithImmutable(
       source,
-      () => this.rebaseAddParent(source, destination),
-      () => this.rebaseAddParent(source, destination, true),
+      () => this.rebaseAddParent({ source, destination }),
+      () => this.rebaseAddParent({ source, destination, ignoreImmutable: true }),
       "This rebase modifies one or more immutable commits, are you sure?",
       "Modify Immutable Change",
     );
   }
 
-  private async rebaseRemoveParent(source: FullChangeId, target: FullChangeId, ignoreImmutable = false) {
+  private async rebaseRemoveParent({
+    source,
+    target,
+    ignoreImmutable = false,
+  }: {
+    source: FullChangeId;
+    target: FullChangeId;
+    ignoreImmutable?: boolean;
+  }) {
     return this.jjCommand([
       "rebase",
       "--source",
@@ -1662,19 +1694,24 @@ export class JJRepository {
   async rebaseRemoveParentRetryImmutable(source: FullChangeId, target: FullChangeId) {
     return this.retryWithImmutable(
       source,
-      () => this.rebaseRemoveParent(source, target),
-      () => this.rebaseRemoveParent(source, target, true),
+      () => this.rebaseRemoveParent({ source, target }),
+      () => this.rebaseRemoveParent({ source, target, ignoreImmutable: true }),
       "This rebase modifies one or more immutable commits, are you sure?",
       "Modify Immutable Change",
     );
   }
 
-  private async duplicate(
-    sources: FullChangeId[],
-    destination: FullChangeId,
-    mode: "onto" | "after" | "before",
+  private async duplicate({
+    sources,
+    destination,
+    mode,
     ignoreImmutable = false,
-  ) {
+  }: {
+    sources: FullChangeId[];
+    destination: FullChangeId;
+    mode: "onto" | "after" | "before";
+    ignoreImmutable?: boolean;
+  }) {
     const source = sources.join("|");
     const flag = mode === "onto" ? "-o" : mode === "after" ? "-A" : "-B";
     return this.jjCommand([
@@ -1690,19 +1727,24 @@ export class JJRepository {
   async duplicateRetryImmutable(sources: FullChangeId[], destination: FullChangeId, mode: "onto" | "after" | "before") {
     return this.retryWithImmutable(
       sources[0] ?? "@",
-      () => this.duplicate(sources, destination, mode),
-      () => this.duplicate(sources, destination, mode, true),
+      () => this.duplicate({ sources, destination, mode }),
+      () => this.duplicate({ sources, destination, mode, ignoreImmutable: true }),
       "This duplicate modifies one or more immutable commits, are you sure?",
       "Modify Immutable Change",
     );
   }
 
-  private async revert(
-    sources: FullChangeId[],
-    destination: FullChangeId,
-    mode: "onto" | "after" | "before",
+  private async revert({
+    sources,
+    destination,
+    mode,
     ignoreImmutable = false,
-  ) {
+  }: {
+    sources: FullChangeId[];
+    destination: FullChangeId;
+    mode: "onto" | "after" | "before";
+    ignoreImmutable?: boolean;
+  }) {
     const source = sources.join("|");
     const flag = mode === "onto" ? "-o" : mode === "after" ? "-A" : "-B";
     return this.jjCommand([
@@ -1718,8 +1760,8 @@ export class JJRepository {
   async revertRetryImmutable(sources: FullChangeId[], destination: FullChangeId, mode: "onto" | "after" | "before") {
     return this.retryWithImmutable(
       sources[0] ?? "@",
-      () => this.revert(sources, destination, mode),
-      () => this.revert(sources, destination, mode, true),
+      () => this.revert({ sources, destination, mode }),
+      () => this.revert({ sources, destination, mode, ignoreImmutable: true }),
       "This revert modifies one or more immutable commits, are you sure?",
       "Modify Immutable Change",
     );
@@ -1728,14 +1770,22 @@ export class JJRepository {
   async restoreRetryImmutable(rev?: FullChangeId | "@", filepaths?: RealPath[]) {
     return this.retryWithImmutable(
       rev ?? "@",
-      () => this.restore(rev, filepaths),
-      () => this.restore(rev, filepaths, true),
+      () => this.restore({ rev, filepaths }),
+      () => this.restore({ rev, filepaths, ignoreImmutable: true }),
       undefined,
       "Modify Immutable Change",
     );
   }
 
-  private async restore(rev?: FullChangeId | "@", filepaths?: RealPath[], ignoreImmutable = false) {
+  private async restore({
+    rev,
+    filepaths,
+    ignoreImmutable = false,
+  }: {
+    rev?: FullChangeId | "@";
+    filepaths?: RealPath[];
+    ignoreImmutable?: boolean;
+  }) {
     return this.jjCommand([
       "restore",
       "--changes-in",
