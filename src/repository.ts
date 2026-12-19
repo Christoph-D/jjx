@@ -135,6 +135,10 @@ export interface GetStatusOptions extends ReadOptions {
   ignoreWorkingCopy?: boolean;
 }
 
+export interface GetUntrackedFilesOptions extends ReadOptions {
+  ignoreWorkingCopy?: boolean;
+}
+
 export interface LogOptions extends ReadOptions {
   includeFiles?: boolean;
 }
@@ -458,7 +462,7 @@ export class JJRepository {
 
     const { fileStatuses, conflictedFiles } = this.parseFileStatuses(entry.diff_files, entry.conflicted_files);
 
-    const untrackedFiles = await this.getUntrackedFiles(token, operationId, ignoreWorkingCopy);
+    const untrackedFiles = await this.getUntrackedFiles({ token, operationId, ignoreWorkingCopy });
 
     const maxPrefixLength = maxChangeIdPrefixLength([
       entry.change_id_shortest,
@@ -510,11 +514,9 @@ export class JJRepository {
    * `ignoreWorkingCopy`, nothing is written and the untracked paths recorded by
    * the latest snapshot are returned.
    */
-  async getUntrackedFiles(
-    token?: vscode.CancellationToken,
-    operationId?: string,
-    ignoreWorkingCopy = false,
-  ): Promise<FileStatus[]> {
+  async getUntrackedFiles({ token, operationId, ignoreWorkingCopy = false }: GetUntrackedFilesOptions = {}): Promise<
+    FileStatus[]
+  > {
     const output = (
       ignoreWorkingCopy
         ? await this.jjCommandRead(["status"], { token, operationId })
