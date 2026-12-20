@@ -162,12 +162,20 @@ export function App() {
           const newSet = new Set(pushingBookmarks.value);
           newSet.delete(message.bookmark);
           pushingBookmarks.value = newSet;
+          const menu = pillContextMenu.value;
+          if (menu?.cancelPush && menu.type === "bookmark" && menu.name === message.bookmark) {
+            pillContextMenu.value = null;
+          }
           break;
         }
         case "pushTagDone": {
           const newSet = new Set(pushingTags.value);
           newSet.delete(message.tag);
           pushingTags.value = newSet;
+          const menu = pillContextMenu.value;
+          if (menu?.cancelPush && menu.type === "tag" && menu.name === message.tag) {
+            pillContextMenu.value = null;
+          }
           break;
         }
         case "deleteRemoteRefDone": {

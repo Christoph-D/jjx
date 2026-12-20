@@ -237,9 +237,17 @@ export class JJGraphWebview implements vscode.WebviewViewProvider {
           await this.withRefresh("create tag", () => repo.createTag(tagName, message.targetChangeId));
           break;
         }
-        case "pushBookmark":
+        case "pushBookmark": {
+          let done = false;
+          const notifyDone = () => {
+            if (!done) {
+              done = true;
+              this.postMessageToWebview({ command: "pushBookmarkDone", bookmark: message.bookmark });
+            }
+          };
           try {
             const pushedRemotes = await repo.pushBookmark(message.bookmark);
+            notifyDone();
             if (pushedRemotes.length === 0) {
               vscode.window.showInformationMessage(
                 `Bookmark "${message.bookmark}" has no out-of-sync tracked remotes.`,
@@ -248,13 +256,13 @@ export class JJGraphWebview implements vscode.WebviewViewProvider {
               await this.refresh();
             }
           } catch (error: unknown) {
+            notifyDone();
             if (!(error instanceof CancelledError)) {
               showErrorMessage("Failed to push bookmark", error);
             }
-          } finally {
-            this.postMessageToWebview({ command: "pushBookmarkDone", bookmark: message.bookmark });
           }
           break;
+        }
         case "getBookmarkTrackingRemotes":
           try {
             const info = await repo.getBookmarkTrackingInfo(message.bookmark);
@@ -277,8 +285,13 @@ export class JJGraphWebview implements vscode.WebviewViewProvider {
           }
           break;
         case "pushBookmarkToRemote":
-          await this.withRefresh("push bookmark", () => repo.pushBookmarkToRemote(message.bookmark, message.remote));
-          this.postMessageToWebview({ command: "pushBookmarkDone", bookmark: message.bookmark });
+          await this.withRefresh(
+            "push bookmark",
+            () => repo.pushBookmarkToRemote(message.bookmark, message.remote),
+            () => {
+              this.postMessageToWebview({ command: "pushBookmarkDone", bookmark: message.bookmark });
+            },
+          );
           break;
         case "trackBookmark":
           await this.withRefresh("track bookmark", () => repo.trackBookmark(message.bookmark, message.remote));
@@ -403,25 +416,38 @@ export class JJGraphWebview implements vscode.WebviewViewProvider {
           break;
         }
         case "pushTagToRemote":
-          await this.withRefresh("push tag", () => repo.pushTagToRemote(message.tag, message.remote));
-          this.postMessageToWebview({ command: "pushTagDone", tag: message.tag });
+          await this.withRefresh(
+            "push tag",
+            () => repo.pushTagToRemote(message.tag, message.remote),
+            () => {
+              this.postMessageToWebview({ command: "pushTagDone", tag: message.tag });
+            },
+          );
           break;
-        case "pushTag":
+        case "pushTag": {
+          let done = false;
+          const notifyDone = () => {
+            if (!done) {
+              done = true;
+              this.postMessageToWebview({ command: "pushTagDone", tag: message.tag });
+            }
+          };
           try {
             const pushedRemotes = await repo.pushTag(message.tag);
+            notifyDone();
             if (pushedRemotes.length === 0) {
               vscode.window.showInformationMessage(`Tag "${message.tag}" has no out-of-sync tracked remotes.`);
             } else {
               await this.refresh();
             }
           } catch (error: unknown) {
+            notifyDone();
             if (!(error instanceof CancelledError)) {
               showErrorMessage("Failed to push tag", error);
             }
-          } finally {
-            this.postMessageToWebview({ command: "pushTagDone", tag: message.tag });
           }
           break;
+        }
         case "getTagTrackingRemotes":
           try {
             const info = await repo.getTagTrackingInfo(message.tag);
@@ -473,16 +499,20 @@ export class JJGraphWebview implements vscode.WebviewViewProvider {
           }
           break;
         case "pushRemoteRef":
-          await this.withRefresh("push ref", () =>
-            message.refType === "bookmark"
-              ? repo.pushBookmarkToRemote(message.name, message.remote)
-              : repo.pushTagToRemote(message.name, message.remote),
+          await this.withRefresh(
+            "push ref",
+            () =>
+              message.refType === "bookmark"
+                ? repo.pushBookmarkToRemote(message.name, message.remote)
+                : repo.pushTagToRemote(message.name, message.remote),
+            () => {
+              if (message.refType === "bookmark") {
+                this.postMessageToWebview({ command: "pushBookmarkDone", bookmark: message.name });
+              } else {
+                this.postMessageToWebview({ command: "pushTagDone", tag: message.name });
+              }
+            },
           );
-          if (message.refType === "bookmark") {
-            this.postMessageToWebview({ command: "pushBookmarkDone", bookmark: message.name });
-          } else {
-            this.postMessageToWebview({ command: "pushTagDone", tag: message.name });
-          }
           break;
         case "deleteRemoteRef": {
           const refKind = message.refType === "bookmark" ? "bookmark" : "tag";
@@ -840,11 +870,20 @@ export class JJGraphWebview implements vscode.WebviewViewProvider {
     }
   }
 
-  private async withRefresh(errorLabel: string, fn: () => Promise<unknown>): Promise<void> {
+  private async withRefresh(errorLabel: string, fn: () => Promise<unknown>, onDone?: () => void): Promise<void> {
+    let done = false;
+    const notifyDone = () => {
+      if (!done) {
+        done = true;
+        onDone?.();
+      }
+    };
     try {
       await fn();
+      notifyDone();
       await this.refresh();
     } catch (error: unknown) {
+      notifyDone();
       // Cancellation is user-initiated. The cancel handler reports it,
       // so don't also surface a generic failure message.
       if (error instanceof CancelledError) {
