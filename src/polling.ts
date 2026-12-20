@@ -15,7 +15,9 @@ function syncSelectedRepoToActiveEditor(state: ExtensionState) {
   if (!uri || !["file", "jj"].includes(uri.scheme)) {
     return;
   }
-  const repository = state.workspaceSCM.getRepositoryFromUri(uri);
+  // The graph follows the repository of the workspace folder, also when the editor shows a file of
+  // a nested repository inside it.
+  const repository = state.workspaceSCM.getRepositorySourceControlManagerFromUri(uri)?.repository;
   if (repository && repository.repositoryRoot !== state.getSelectedRepo()?.repositoryRoot) {
     state.setSelectedRepo(repository);
   }

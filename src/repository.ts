@@ -213,6 +213,14 @@ export class JJRepository {
     return this._gitDirPromise;
   }
 
+  /**
+   * A repository handle for the jj workspace rooted at `root`, a nested workspace or repository
+   * inside this one that jj picks for paths below `root`. Shares the jj binary and configuration.
+   */
+  forWorkspaceRoot(root: RealPath): JJRepository {
+    return new JJRepository(root, this.jjPath, this.jjConfigArgs, this.jjVersion);
+  }
+
   private refCancellationKey(refType: "bookmark" | "tag", name: string): string {
     return `${refType}:${name}`;
   }

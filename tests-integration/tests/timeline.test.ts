@@ -1,5 +1,6 @@
-import { test, expect, mod } from "./base-test";
+import { test, expect, mod, newTestRepo } from "./base-test";
 import type { Locator, Page } from "@playwright/test";
+import path from "path";
 
 /**
  * Expands the Timeline view in the Explorer and returns its tree. The view follows the active
@@ -47,6 +48,20 @@ async function pickMenuItem(workbox: Page, name: string | RegExp): Promise<void>
   await workbox.keyboard.press("Enter");
 }
 
+/**
+ * Opens the context menu of a Timeline entry. The view reloads when a working-copy snapshot lands,
+ * which can swallow the click, so retry until the menu is up.
+ */
+async function openContextMenu(workbox: Page, row: Locator): Promise<void> {
+  // "Copy Change ID" is offered on every kind of entry.
+  const marker = workbox.getByRole("menuitem", { name: "Copy Change ID", exact: true });
+  await expect(async () => {
+    await workbox.keyboard.press("Escape");
+    await row.click({ button: "right" });
+    await expect(marker).toBeVisible({ timeout: 2000 });
+  }).toPass();
+}
+
 test("shows the history of a file in the Timeline view", async ({ workbox, testRepo }) => {
   await testRepo.commitFile("test.txt", "A", "commit A");
   await testRepo.commitFile("test.txt", "B", "commit B");
@@ -76,7 +91,7 @@ test("shows the history of a file in the Timeline view", async ({ workbox, testR
   await workbox.keyboard.press(`${mod}+w`);
 
   // The context menu offers the file actions.
-  await row("commit A").click({ button: "right" });
+  await openContextMenu(workbox, row("commit A"));
   await expect(workbox.getByRole("menuitem", { name: "Open File in Working Copy", exact: true })).toBeVisible();
   await expect(workbox.getByRole("menuitem", { name: "View as Diff", exact: true })).toBeVisible();
   await expect(workbox.getByRole("menuitem", { name: "Copy Change ID", exact: true })).toBeVisible();
@@ -117,7 +132,7 @@ test("shows the history of a folder via the Explorer's Open Timeline", async ({ 
   await expect(rows.filter({ hasText: "commit other" })).toHaveCount(0);
 
   // A folder entry changes several files: it offers the change's details instead of file actions.
-  await rows.filter({ hasText: "commit B" }).click({ button: "right" });
+  await openContextMenu(workbox, rows.filter({ hasText: "commit B" }));
   await expect(workbox.getByRole("menuitem", { name: "Show Details of This Change", exact: true })).toBeVisible();
   await expect(workbox.getByRole("menuitem", { name: "Open File", exact: true })).toHaveCount(0);
 });
@@ -135,7 +150,31 @@ test("shows the repository history in the workspace timeline", async ({ workbox,
   await expect(rows.filter({ hasText: "(no description set)" })).toHaveCount(0);
 
   // A workspace entry covers the whole change: it offers the change's details, not file actions.
-  await rows.filter({ hasText: "commit A" }).click({ button: "right" });
+  await openContextMenu(workbox, rows.filter({ hasText: "commit A" }));
   await expect(workbox.getByRole("menuitem", { name: "Show Details of This Change", exact: true })).toBeVisible();
   await expect(workbox.getByRole("menuitem", { name: "Open File", exact: true })).toHaveCount(0);
+});
+
+test("shows the history of a file in a nested repository", async ({ workbox, testRepo }) => {
+  // A second jj repository inside the workspace folder. Its files are not tracked by the outer one.
+  const nested = await newTestRepo(path.join(testRepo.repoPath, "nested"));
+  await nested.commitFile("a.txt", "A", "nested commit A");
+  await nested.commitFile("a.txt", "B", "nested commit B");
+  await testRepo.commitFile("outer.txt", "O", "outer commit");
+
+  const timeline = await openTimeline(workbox, "nested/a.txt");
+  const rows = timeline.getByRole("treeitem");
+  await expect(rows.filter({ hasText: "nested commit B" })).toBeVisible();
+  await expect(rows.filter({ hasText: "nested commit A" })).toBeVisible();
+  await expect(rows.filter({ hasText: "outer commit" })).toHaveCount(0);
+
+  // The file's versions are read from the nested repository as well.
+  const diffEditor = workbox.locator(".editor-instance");
+  await expect(async () => {
+    await rows.filter({ hasText: "nested commit B" }).click();
+    await expect(diffEditor.locator(".editor.original .view-lines").getByText("A", { exact: true })).toBeVisible({
+      timeout: 3000,
+    });
+  }).toPass();
+  await expect(diffEditor.locator(".editor.modified .view-lines").getByText("B", { exact: true })).toBeVisible();
 });

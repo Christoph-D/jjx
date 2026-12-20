@@ -8,6 +8,7 @@ import type { FullChangeId } from "./types";
 import { toJJUri } from "./uri";
 import { showErrorMessage } from "./vscode-utils";
 import { logger } from "./logger";
+import type { JJRepository } from "./repository";
 import { joinRepositoryPath, repositoryRelativePath, toWorkspaceUri } from "./workspace-paths";
 
 /**
@@ -18,6 +19,11 @@ import { joinRepositoryPath, repositoryRelativePath, toWorkspaceUri } from "./wo
 interface DetailsPanel {
   panel: vscode.WebviewPanel;
   pinnedCommitId: string | undefined;
+  /**
+   * The repository the pinned commit belongs to; panels without one (the selection panel) follow
+   * the repository the graph shows.
+   */
+  repository: JJRepository | undefined;
   postedKey: string | undefined;
   fetchSeq: number;
   disposed: boolean;
@@ -68,17 +74,25 @@ export class DetailsWebview implements vscode.Disposable {
    * Opens a Details panel showing the commit with the given commit ID, titled with the given
    * short change ID. Unlike {@link open}, the panel does not follow the graph selection: it
    * keeps showing this change until it is closed. Reveals the existing panel if this commit
-   * is already shown.
+   * is already shown. The commit is read from `repository`, or from the repository the graph
+   * shows when omitted.
    */
-  public showChange(commitId: string, shortChangeId: string): void {
-    const existing = this.pinnedPanels.find((detailsPanel) => detailsPanel.pinnedCommitId === commitId);
+  public showChange(commitId: string, shortChangeId: string, repository?: JJRepository): void {
+    const existing = this.pinnedPanels.find(
+      (detailsPanel) => detailsPanel.pinnedCommitId === commitId && detailsPanel.repository === repository,
+    );
     if (existing) {
       existing.panel.reveal();
       return;
     }
-    const detailsPanel = this.createPanel(`JJ Commit Details (${shortChangeId})`, commitId, (open) => {
-      this.pinnedPanels = this.pinnedPanels.filter((other) => other !== open);
-    });
+    const detailsPanel = this.createPanel(
+      `JJ Commit Details (${shortChangeId})`,
+      commitId,
+      (open) => {
+        this.pinnedPanels = this.pinnedPanels.filter((other) => other !== open);
+      },
+      repository,
+    );
     this.pinnedPanels.push(detailsPanel);
   }
 
@@ -106,6 +120,7 @@ export class DetailsWebview implements vscode.Disposable {
     title: string,
     pinnedCommitId: string | undefined,
     onDispose: (detailsPanel: DetailsPanel) => void,
+    repository?: JJRepository,
   ): DetailsPanel {
     const panel = vscode.window.createWebviewPanel("jjDetailsView", title, vscode.ViewColumn.Active, {
       enableScripts: true,
@@ -115,6 +130,7 @@ export class DetailsWebview implements vscode.Disposable {
     const detailsPanel: DetailsPanel = {
       panel,
       pinnedCommitId,
+      repository,
       postedKey: undefined,
       fetchSeq: 0,
       disposed: false,
@@ -143,7 +159,7 @@ export class DetailsWebview implements vscode.Disposable {
    */
   private async syncPanel(detailsPanel: DetailsPanel, forced: boolean): Promise<void> {
     const { panel } = detailsPanel;
-    const repo = this.graphWebview.repository;
+    const repo = detailsPanel.repository ?? this.graphWebview.repository;
     const commitId = detailsPanel.pinnedCommitId ?? this.selection[this.selection.length - 1]?.commitId;
     const key = `${repo?.repositoryRoot ?? "<no-repo>"}\0${commitId ?? ""}`;
     if (!forced && key === detailsPanel.postedKey) {
@@ -173,7 +189,7 @@ export class DetailsWebview implements vscode.Disposable {
   }
 
   private async handleMessage(message: DetailsWebviewToExtensionMessage, detailsPanel: DetailsPanel): Promise<void> {
-    const repo = this.graphWebview.repository;
+    const repo = detailsPanel.repository ?? this.graphWebview.repository;
     switch (message.command) {
       case "webviewReady":
         await this.syncPanel(detailsPanel, true);

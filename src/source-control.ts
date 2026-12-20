@@ -1,3 +1,4 @@
+import fs from "fs";
 import path from "path";
 import os from "os";
 import * as vscode from "vscode";
@@ -12,6 +13,7 @@ import {
   formatWorkingCopyTitle,
   isDescendant,
   normalizePath,
+  pathEquals,
 } from "./utils";
 import { asRealPath, resolveRepositoryPath, toWorkspaceSpelling } from "./workspace-paths";
 import { resolveOpStoreDir } from "./op-store";
@@ -328,14 +330,23 @@ export class WorkspaceSourceControlManager {
   }
 
   /**
-   * Finds the repository containing `fsPath`.
+   * Finds the innermost repository containing `fsPath`. Workspace folders can nest (a repository
+   * inside another one), in which case the inner repository is responsible for the path.
    */
   getRepositorySourceControlManagerFromRealPath(fsPath: RealPath) {
-    return this.repoSCMs.find((repo) => isDescendant(repo.repositoryRoot, fsPath));
+    return this.repoSCMs
+      .filter((repo) => isDescendant(repo.repositoryRoot, fsPath))
+      .sort((a, b) => b.repositoryRoot.length - a.repositoryRoot.length)[0];
   }
 
+  /**
+   * The repository responsible for `uri`: the repository of its workspace folder, or the nested jj
+   * repository or workspace that jj itself would pick for the path (see
+   * {@link RepositorySourceControlManager.repositoryForPath}). Repo-relative paths of `uri` must be
+   * computed against the result's `repositoryRoot`.
+   */
   getRepositoryFromUri(uri: vscode.Uri) {
-    return this.getRepositorySourceControlManagerFromUri(uri)?.repository;
+    return this.getRepositorySourceControlManagerFromUri(uri)?.repositoryForPath(resolveRepositoryPath(uri.fsPath));
   }
 
   getRepositorySourceControlManagerFromResourceGroup(resourceGroup: vscode.SourceControlResourceGroup) {
@@ -423,6 +434,23 @@ export function provideOriginalResource(uri: vscode.Uri) {
   return originalUri;
 }
 
+/**
+ * The jj workspace root of `fsPath` (resolved spelling): the nearest of its ancestor directories,
+ * at most `repositoryRoot`, that holds a `.jj` entry. jj discovers the workspace the same way, so
+ * a nested jj repository or workspace below `repositoryRoot` is resolved to itself, not to the
+ * outer repository. Returns `repositoryRoot` when no nested `.jj` is found.
+ */
+function findWorkspaceRoot(repositoryRoot: RealPath, fsPath: RealPath): RealPath {
+  for (let directory = fsPath; ; directory = asRealPath(path.dirname(directory))) {
+    if (fs.existsSync(path.join(directory, ".jj"))) {
+      return directory;
+    }
+    if (pathEquals(directory, repositoryRoot) || path.dirname(directory) === directory) {
+      return repositoryRoot;
+    }
+  }
+}
+
 export type ForceRefresh = "force" | "if-changed";
 
 // A from/to comparison selection in the SCM view.
@@ -468,6 +496,8 @@ class RepositorySourceControlManager {
   private watcherSubscriptions: {
     dispose(): unknown;
   }[] = [];
+  /** Handles for nested jj repositories inside this one (see {@link repositoryForPath}), by root. */
+  private nestedRepositories = new Map<string, JJRepository>();
 
   constructor(
     public repositoryRoot: RealPath,
@@ -562,6 +592,25 @@ class RepositorySourceControlManager {
       });
       void this.checkForUpdates(undefined, "if-changed");
     }, TIMEOUTS.REPO_WATCHER_DEBOUNCE);
+  }
+
+  /**
+   * The repository responsible for `fsPath` (resolved spelling): this one, or the nested jj
+   * repository jj itself picks for the path, which has its own history. Paths are repo-relative to
+   * the result's `repositoryRoot`.
+   */
+  repositoryForPath(fsPath: RealPath): JJRepository {
+    const root = findWorkspaceRoot(this.repositoryRoot, fsPath);
+    if (root === this.repositoryRoot) {
+      return this.repository;
+    }
+    let nested = this.nestedRepositories.get(root);
+    if (!nested) {
+      logger.info(`Using the nested jj repository at ${root} for paths below it`);
+      nested = this.repository.forWorkspaceRoot(root);
+      this.nestedRepositories.set(root, nested);
+    }
+    return nested;
   }
 
   updatePlaceholderText() {

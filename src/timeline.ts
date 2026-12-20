@@ -46,12 +46,17 @@ class JJTimelineItem extends vscode.TimelineItem {
     label: string,
     timestamp: number,
     readonly entry: PathLogEntry,
-    readonly repositoryRoot: RealPath,
+    /** The repository the commit belongs to; a nested one for files below it. */
+    readonly repository: JJRepository,
     readonly kind: TimelineKind,
     /** The logged file, repo-relative with forward slashes; only set for `file` items. */
     readonly filePath?: string,
   ) {
     super(label, timestamp);
+  }
+
+  get repositoryRoot(): RealPath {
+    return this.repository.repositoryRoot;
   }
 }
 
@@ -267,10 +272,18 @@ class JJTimelineProvider implements vscode.TimelineProvider, vscode.WorkspaceTim
     options: vscode.TimelineOptions,
     token: vscode.CancellationToken,
   ): Promise<vscode.Timeline | undefined> {
-    const repo = this.state.workspaceSCM.getRepositorySourceControlManagerFromUri(uri);
-    if (!repo) {
+    const repoSCM = this.state.workspaceSCM.getRepositorySourceControlManagerFromUri(uri);
+    const repository = this.state.workspaceSCM.getRepositoryFromUri(uri);
+    if (!repoSCM || !repository) {
       return undefined;
     }
+    // A nested repository inside the workspace folder has its own operation log, which the SCM
+    // view does not track; read it at its current operation instead.
+    const repo: RepoInfo = {
+      repository,
+      repositoryRoot: repository.repositoryRoot,
+      operationId: repository === repoSCM.repository ? repoSCM.operationId : undefined,
+    };
     const relativePath = toForwardSlashes(
       repositoryRelativePath(repo.repositoryRoot, resolveRepositoryPath(uri.fsPath)),
     );
@@ -298,7 +311,7 @@ class JJTimelineProvider implements vscode.TimelineProvider, vscode.WorkspaceTim
         if (token.isCancellationRequested) {
           return undefined;
         }
-        items = this.createItems(entries, kind, repo.repositoryRoot, kind === "file" ? relativePath : undefined);
+        items = this.createItems(entries, kind, repo.repository, kind === "file" ? relativePath : undefined);
         this.remember(key, { operationIds, items });
       }
       return paginate(items, options);
@@ -339,7 +352,7 @@ class JJTimelineProvider implements vscode.TimelineProvider, vscode.WorkspaceTim
           return undefined;
         }
         items = perRepo
-          .flatMap((entries, index) => this.createItems(entries, "workspace", repos[index].repositoryRoot, undefined))
+          .flatMap((entries, index) => this.createItems(entries, "workspace", repos[index].repository, undefined))
           .sort((a, b) => b.timestamp - a.timestamp);
         this.remember(WORKSPACE_CACHE_KEY, { operationIds, items });
       }
@@ -352,27 +365,28 @@ class JJTimelineProvider implements vscode.TimelineProvider, vscode.WorkspaceTim
   private createItems(
     entries: PathLogEntry[],
     kind: TimelineKind,
-    repositoryRoot: RealPath,
+    repository: JJRepository,
     filePath: string | undefined,
   ): JJTimelineItem[] {
     return entries
-      .map((entry) => this.createItem(entry, kind, repositoryRoot, filePath))
+      .map((entry) => this.createItem(entry, kind, repository, filePath))
       .sort((a, b) => b.timestamp - a.timestamp);
   }
 
   private createItem(
     entry: PathLogEntry,
     kind: TimelineKind,
-    repositoryRoot: RealPath,
+    repository: JJRepository,
     filePath: string | undefined,
   ): JJTimelineItem {
+    const repositoryRoot = repository.repositoryRoot;
     const label = itemLabel(entry);
     const item = new JJTimelineItem(
       label,
       // The working copy is the current state; keep it on top even if its change is older.
       entry.currentWorkingCopy ? Date.now() : Date.parse(entry.authoredDate),
       entry,
-      repositoryRoot,
+      repository,
       kind,
       filePath,
     );
@@ -485,7 +499,7 @@ function registerTimelineCommands(state: ExtensionState): void {
   registerCommand(
     context,
     "jj.timelineShowDetails",
-    async (arg: unknown) => {
+    (arg: unknown) => {
       if (!(arg instanceof JJTimelineItem)) {
         return;
       }
@@ -493,19 +507,7 @@ function registerTimelineCommands(state: ExtensionState): void {
       if (!state.detailsWebview) {
         throw new Error("The details view is not available");
       }
-      // The details view reads from the repository the graph shows.
-      if (state.getSelectedRepo()?.repositoryRoot !== item.repositoryRoot) {
-        const repository = state.workspaceSCM.getByRoot(item.repositoryRoot)?.repository;
-        if (!repository) {
-          throw new Error("Repository not found");
-        }
-        state.setSelectedRepo(repository);
-      }
-      await vscode.commands.executeCommand(
-        "jj.showChangeDetailsWebview",
-        item.entry.commitId,
-        formatChangeIdShort(item.entry.changeId),
-      );
+      state.detailsWebview.showChange(item.entry.commitId, formatChangeIdShort(item.entry.changeId), item.repository);
     },
     { errorPrefix: "Failed to show details" },
   );

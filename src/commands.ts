@@ -34,7 +34,7 @@ import { CancelledError, handleJJCommand, type ProcessOutput } from "./process";
 export function registerCommand<T extends unknown[]>(
   context: vscode.ExtensionContext,
   command: string,
-  callback: (...args: T) => Promise<void>,
+  callback: (...args: T) => void | Promise<void>,
   options?: { errorPrefix?: string; showLoading?: boolean },
 ): void {
   const wrappedCallback = async (...args: T) => {
