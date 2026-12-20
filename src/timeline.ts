@@ -559,10 +559,29 @@ class TimelinePin {
   /** Whether the view is pinned by us; the user's own pins are left alone. */
   private pinned = false;
 
+  private releaseTimer: NodeJS.Timeout | undefined;
+
   constructor(disposables: vscode.Disposable[]) {
+    const scheduleRelease = () => {
+      if (this.releaseTimer) {
+        clearTimeout(this.releaseTimer);
+      }
+      this.releaseTimer = setTimeout(() => {
+        this.releaseTimer = undefined;
+        void this.releaseIfLeft();
+      }, 0);
+    };
     const { onDidChangeTabs, onDidChangeTabGroups } = vscode.window.tabGroups;
-    onDidChangeTabs(() => void this.releaseIfLeft(), undefined, disposables);
-    onDidChangeTabGroups(() => void this.releaseIfLeft(), undefined, disposables);
+    onDidChangeTabs(scheduleRelease, undefined, disposables);
+    onDidChangeTabGroups(scheduleRelease, undefined, disposables);
+    vscode.window.onDidChangeActiveTextEditor(scheduleRelease, undefined, disposables);
+    disposables.push(
+      new vscode.Disposable(() => {
+        if (this.releaseTimer) {
+          clearTimeout(this.releaseTimer);
+        }
+      }),
+    );
   }
 
   /** Opens an editor of `file` with the tab input key `inputKey` from the Timeline, keeping the view where it is. */

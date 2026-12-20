@@ -2,11 +2,11 @@
  * Stand-in for the `vscode` module, which only exists inside VS Code. Tests route the `vscode` import of the code
  * under test here with a `registerHooks` resolve hook, see `timeline-schemes.test.ts`.
  */
-interface Disposable {
-  dispose(): void;
+export class Disposable {
+  dispose(): void {}
 }
 
-const disposable: Disposable = { dispose() {} };
+const disposable: Disposable = new Disposable();
 
 export interface TimelineProviderRegistration {
   id: string;
@@ -48,6 +48,9 @@ export const workspace = {
 };
 
 export const window = {
+  onDidChangeActiveTextEditor(): Disposable {
+    return disposable;
+  },
   tabGroups: {
     onDidChangeTabs(): Disposable {
       return disposable;
