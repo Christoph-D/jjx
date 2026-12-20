@@ -254,8 +254,12 @@ test("shows the repository history in the workspace timeline", async ({ workbox,
   // The root commit has no history of its own.
   await expect(rows.filter({ hasText: "(no description set)" })).toHaveCount(0);
 
-  // A workspace entry covers the whole change: it offers the change's details, not file actions.
-  await openContextMenu(workbox, rows.filter({ hasText: "commit A" }));
+  // A workspace entry covers the whole change: it offers the change's details, not file actions,
+  // and clicking the row shows the details, so there is no quick action for them.
+  const rowA = rows.filter({ hasText: "commit A" });
+  await rowA.hover();
+  await expect(rowA.locator(".action-label[aria-label='Show Details of This Change']")).toHaveCount(0);
+  await openContextMenu(workbox, rowA);
   await expect(workbox.getByRole("menuitem", { name: "Show Details of This Change", exact: true })).toBeVisible();
   await expect(workbox.getByRole("menuitem", { name: "Open File", exact: true })).toHaveCount(0);
 });

@@ -525,7 +525,7 @@
         },
         {
           "command": "jj.timelineShowDetails",
-          "when": "timelineItem =~ /^jj:(file|folder|workspace)$/ && !listMultiSelection",
+          "when": "timelineItem =~ /^jj:(file|folder)$/ && !listMultiSelection",
           "group": "inline@2"
         },
         {
