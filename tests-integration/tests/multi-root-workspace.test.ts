@@ -52,16 +52,24 @@ async function openRepoPicker(workbox: Page, paneHeader: Locator): Promise<Locat
 }
 
 async function openFileViaQuickOpen(workbox: Page, fileName: string): Promise<Locator> {
-  await workbox.keyboard.press(`${mod}+p`);
   const quickOpen = workbox.locator(".quick-input-widget");
-  await expect(quickOpen).toBeVisible();
-  await workbox.keyboard.type(fileName);
-  const result = quickOpen.locator(".monaco-list-row").first();
-  await expect(result).toBeVisible();
-  await result.click();
-
   const editor = workbox.locator(`.monaco-editor[role="code"][data-uri*="${fileName}"]`);
-  await expect(editor).toBeVisible();
+  await expect(async () => {
+    if (await quickOpen.isVisible()) {
+      await workbox.keyboard.press("Escape");
+      await expect(quickOpen).toBeHidden();
+    }
+    await workbox.keyboard.press(`${mod}+p`);
+    await expect(quickOpen).toBeVisible();
+    const input = quickOpen.locator("input").first();
+    await expect(input).toBeVisible();
+    await input.fill(fileName);
+    const result = quickOpen.locator(".monaco-list-row").filter({ hasText: fileName }).first();
+    await expect(result).toBeVisible();
+    await result.click();
+    await expect(quickOpen).toBeHidden();
+    await expect(editor).toBeVisible();
+  }).toPass();
   return editor;
 }
 

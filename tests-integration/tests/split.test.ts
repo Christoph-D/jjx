@@ -31,6 +31,30 @@ async function openSplitView(workbox: Page, graphFrame: Frame, node: Locator): P
   return splitFrame!;
 }
 
+/**
+ * Clicks a split-view button that closes the webview panel. Using dispatchEvent avoids
+ * Playwright waiting for the mouse protocol to acknowledge a click whose frame is disposed
+ * immediately by the extension. The frame can disappear before Playwright receives the
+ * result, which is expected here.
+ */
+async function clickButtonClosingSplitView(button: Locator): Promise<void> {
+  try {
+    await button.dispatchEvent("click");
+  } catch (error) {
+    if (!(error instanceof Error) || !error.message.includes("Frame was detached")) {
+      throw error;
+    }
+  }
+}
+
+async function clickSplitButton(frame: Frame): Promise<void> {
+  await clickButtonClosingSplitView(frame.locator(".splitPrimaryButton"));
+}
+
+async function cancelSplitView(frame: Frame): Promise<void> {
+  await clickButtonClosingSplitView(frame.getByRole("button", { name: "Cancel" }));
+}
+
 /** The whole split view row (header plus hunk list) of the file `path`. */
 function splitFileRow(frame: Frame, path: string): Locator {
   // The split view shows repository-relative paths.
@@ -145,7 +169,7 @@ test("partial split of a multi-file multi-hunk commit with tri-state checkboxes"
   await f2Row.locator(".splitFileRow").click();
   await expect(f2Checkbox).not.toBeChecked();
 
-  await splitFrame.locator(".splitPrimaryButton").click();
+  await clickSplitButton(splitFrame);
 
   // jj asks for a description per resulting commit, selected changes first.
   await handleEditor(workbox, "", "Selected part");
@@ -398,7 +422,7 @@ test("splitting with an empty selection creates an empty commit on either side",
       await expect(checkbox).not.toBeChecked();
     }
 
-    await splitFrame.locator(".splitPrimaryButton").click();
+    await clickSplitButton(splitFrame);
 
     await handleEditor(workbox, "", "Nothing selected");
     await handleEditor(workbox, "", "Everything remaining");
@@ -429,7 +453,7 @@ test("splitting with an empty selection creates an empty commit on either side",
     await expect(splitFrame.locator(".splitFile")).toHaveCount(1);
     await expect(splitFrame.locator("input.splitCheckbox").first()).toBeChecked();
 
-    await splitFrame.locator(".splitPrimaryButton").click();
+    await clickSplitButton(splitFrame);
 
     await handleEditor(workbox, "", "All selected");
     await handleEditor(workbox, "", "All remaining");
@@ -486,7 +510,7 @@ test("closing and cancelling the split view", async ({ graphFrame, testRepo, wor
     await f2Checkbox.click();
     await expect(f2Checkbox).not.toBeChecked();
 
-    await splitFrame.getByRole("button", { name: "Cancel" }).click();
+    await cancelSplitView(splitFrame);
 
     await expect(splitTab).toBeHidden();
 
@@ -666,7 +690,7 @@ test("renamed and conflicted files only offer whole-file checkboxes", async ({ g
   await addedCheckbox.click();
   await expect(addedCheckbox).not.toBeChecked();
 
-  await splitFrame.locator(".splitPrimaryButton").click();
+  await clickSplitButton(splitFrame);
 
   await handleEditor(workbox, "", "Leaves first");
   await handleEditor(workbox, "", "Leaves rest");
@@ -734,7 +758,7 @@ test("special file entries split via their dedicated checkboxes", async ({ graph
     // Keep the deletion out of the first commit: only keep.txt is split off.
     await fileDeletedCheckbox.click();
     await expect(fileDeletedCheckbox).not.toBeChecked();
-    await splitFrame.locator(".splitPrimaryButton").click();
+    await clickSplitButton(splitFrame);
 
     await handleEditor(workbox, "", "Keep add");
     await handleEditor(workbox, "", "Keep deletion");
@@ -801,7 +825,7 @@ test("special file entries split via their dedicated checkboxes", async ({ graph
     await expect(hunkCheckbox).toBeChecked({ indeterminate: true });
     await expect(fileCheckbox).toBeChecked({ indeterminate: true });
 
-    await splitFrame.locator(".splitPrimaryButton").click();
+    await clickSplitButton(splitFrame);
 
     await handleEditor(workbox, "", "Keep all but n1");
     await handleEditor(workbox, "", "Add n1");
@@ -871,7 +895,7 @@ test("special file entries split via their dedicated checkboxes", async ({ graph
     await renameCheckbox.click();
     await expect(renameCheckbox).not.toBeChecked();
     await expect(hunkCheckbox).toBeChecked();
-    await splitFrame.locator(".splitPrimaryButton").click();
+    await clickSplitButton(splitFrame);
 
     await handleEditor(workbox, "", "Edit only");
     await handleEditor(workbox, "", "Rename rest");
@@ -934,7 +958,7 @@ test.describe("with immutable commits visible", () => {
       await f2Checkbox.click();
       await expect(f2Checkbox).not.toBeChecked();
 
-      await splitFrame.locator(".splitPrimaryButton").click();
+      await clickSplitButton(splitFrame);
 
       const dialog = workbox.locator(".monaco-dialog-box");
       await expect(dialog).toBeVisible();
@@ -957,7 +981,7 @@ test.describe("with immutable commits visible", () => {
       await f2Checkbox.click();
       await expect(f2Checkbox).not.toBeChecked();
 
-      await splitFrame.locator(".splitPrimaryButton").click();
+      await clickSplitButton(splitFrame);
 
       const dialog = workbox.locator(".monaco-dialog-box");
       await expect(dialog).toBeVisible();
@@ -1025,7 +1049,7 @@ test("file mode changes split between the resulting commits", async ({ graphFram
 
     // Keep the mode change out of the first commit: only keep.txt is split off.
     await modeCheckbox.click();
-    await splitFrame.locator(".splitPrimaryButton").click();
+    await clickSplitButton(splitFrame);
 
     await handleEditor(workbox, "", "Keep mode");
     await handleEditor(workbox, "", "Mode change");
@@ -1070,7 +1094,7 @@ test("file mode changes split between the resulting commits", async ({ graphFram
     await expect(gRow.locator(".splitHunk")).toHaveCount(1);
 
     // Everything stays selected, so the mode change and the edit both go into the first commit.
-    await splitFrame.locator(".splitPrimaryButton").click();
+    await clickSplitButton(splitFrame);
 
     await handleEditor(workbox, "", "All selected");
     await handleEditor(workbox, "", "All remaining");
@@ -1102,7 +1126,7 @@ test("file mode changes split between the resulting commits", async ({ graphFram
     await expect(fRow.locator(".splitRename")).toHaveCount(0);
     await expect(fRow.locator(".splitHunk")).toHaveCount(1);
 
-    await splitFrame.locator(".splitPrimaryButton").click();
+    await clickSplitButton(splitFrame);
 
     await handleEditor(workbox, "", "Content only");
     await handleEditor(workbox, "", "Content rest");
@@ -1168,7 +1192,7 @@ test("file type changes to and from symlinks split between the resulting commits
     const fCheckbox = fRow.locator(".splitFileRow input.splitCheckbox");
     await fCheckbox.click();
     await expect(fCheckbox).not.toBeChecked();
-    await splitFrame.locator(".splitPrimaryButton").click();
+    await clickSplitButton(splitFrame);
 
     await handleEditor(workbox, "", "Keep rest");
     await handleEditor(workbox, "", "Type change");
@@ -1209,7 +1233,7 @@ test("file type changes to and from symlinks split between the resulting commits
     await expect(fRow.locator(".splitLineAdded")).toContainText("now regular");
 
     // Everything stays selected, so the type change goes into the first commit.
-    await splitFrame.locator(".splitPrimaryButton").click();
+    await clickSplitButton(splitFrame);
 
     await handleEditor(workbox, "", "To file");
     await handleEditor(workbox, "", "To file rest");
@@ -1241,7 +1265,7 @@ test("file type changes to and from symlinks split between the resulting commits
 
     // Everything stays selected, so the first commit must hold the actual link, not a regular
     // file with the target string (or 777 permissions) as content.
-    await splitFrame.locator(".splitPrimaryButton").click();
+    await clickSplitButton(splitFrame);
 
     await handleEditor(workbox, "", "To link");
     await handleEditor(workbox, "", "To link rest");
