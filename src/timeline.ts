@@ -248,8 +248,16 @@ class JJTimelineProvider implements vscode.TimelineProvider, vscode.WorkspaceTim
     return operationIds;
   }
 
+  /**
+   * Whether the entry was read at the operations in `operationIds`, which must cover the same repositories: the
+   * workspace timeline caches all of them, and removing one from the workspace does not fire `onDidRepoUpdate`, so
+   * the unchanged operations of the remaining ones must not keep a stale entry alive.
+   */
   private isCurrent(cached: CacheEntry, operationIds: Map<string, string>): boolean {
-    return [...operationIds].every(([root, operationId]) => cached.operationIds.get(root) === operationId);
+    return (
+      cached.operationIds.size === operationIds.size &&
+      [...operationIds].every(([root, operationId]) => cached.operationIds.get(root) === operationId)
+    );
   }
 
   private remember(key: string, entry: CacheEntry): void {

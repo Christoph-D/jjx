@@ -2,11 +2,11 @@ import fs from "fs";
 import os from "os";
 import path from "path";
 import type { Locator, Page } from "@playwright/test";
-import { test as base, expect, mod, type TestRepo, newTestRepo } from "./base-test";
+import { test as base, expect, mod, runCommand, type TestRepo, newTestRepo } from "./base-test";
 
 // Opens a multi-root workspace with two independent jj repositories so that
 // repository selection across the graph view, operation log view, and SCM view
-// can be exercised.
+// can be exercised, and the workspace timeline spans several repositories.
 const test = base.extend<{ repoA: TestRepo; repoB: TestRepo }>({
   repoA: [
     // eslint-disable-next-line no-empty-pattern
@@ -147,4 +147,71 @@ test("multi-root workspace exposes both repos and follows the active editor's re
     await expect(graphFrame.getByText("alpha commit one")).toBeVisible();
     await expect(graphFrame.getByText("beta commit one")).toHaveCount(0);
   });
+});
+
+/** Shows a sidebar view, unless it is already showing (clicking its tab again would hide it). */
+async function openSidebarView(workbox: Page, name: RegExp): Promise<void> {
+  await workbox.locator(".monaco-workbench").waitFor();
+  const tab = workbox.getByRole("tab", { name });
+  await expect(tab).toBeVisible();
+  if ((await tab.getAttribute("aria-expanded")) !== "true") {
+    await tab.click();
+  }
+}
+
+/** The Timeline view's header in the Explorer. */
+const timelineHeader = (workbox: Page): Locator =>
+  workbox.locator(".sidebar").getByRole("button", { name: /^Timeline/ });
+
+/** Expands the Timeline view in the Explorer and returns its tree, which shows the workspace timeline while no editor is open. */
+async function openTimelineView(workbox: Page): Promise<Locator> {
+  await openSidebarView(workbox, /Explorer/i);
+  await expect(timelineHeader(workbox)).toBeVisible();
+  if ((await timelineHeader(workbox).getAttribute("aria-expanded")) === "false") {
+    await timelineHeader(workbox).click();
+  }
+  const timeline = workbox.getByRole("tree", { name: "Timeline" });
+  await expect(timeline).toBeVisible();
+  return timeline;
+}
+
+test("workspace timeline no longer lists the commits of a repository removed from the workspace", async ({
+  workbox,
+  scmView,
+  repoA,
+  repoB,
+}) => {
+  await repoA.commitFile("alpha.txt", "alpha", "alpha commit one");
+  await repoB.commitFile("beta.txt", "beta", "beta commit one");
+
+  // The Timeline reads each repository at the operation its Source Control view was last refreshed at.
+  const scmItems = scmView.getByRole("tree", { name: "Source Control Management" }).getByRole("treeitem");
+  await expect(scmItems.filter({ hasText: "alpha commit one" })).toBeVisible();
+  await expect(scmItems.filter({ hasText: "beta commit one" })).toBeVisible();
+
+  const timeline = await openTimelineView(workbox);
+  const rows = timeline.getByRole("treeitem");
+  await expect(rows.filter({ hasText: "alpha commit one" })).toBeVisible();
+  await expect(rows.filter({ hasText: "beta commit one" })).toBeVisible();
+
+  // Removing a folder from the workspace drops its repository without updating the remaining one, so nothing
+  // tells the Timeline view to reload.
+  await runCommand(workbox, "Remove Folder from Workspace");
+  const folder = workbox.locator(".quick-input-widget .monaco-list-row").filter({ hasText: "repo-beta" });
+  await expect(folder).toBeVisible();
+  await folder.click();
+
+  // The extension has dropped the repository once the Source Control view no longer lists it.
+  await openSidebarView(workbox, /Source Control/i);
+  await expect(scmItems.filter({ hasText: "alpha commit one" })).toBeVisible();
+  await expect(scmItems.filter({ hasText: "repo-beta" })).toHaveCount(0);
+
+  // The view keeps its items until VS Code asks again, which it does when the active editor changes.
+  await openSidebarView(workbox, /Explorer/i);
+  await openFileViaQuickOpen(workbox, "alpha.txt");
+  await workbox.keyboard.press(`${mod}+w`);
+  await expect(timelineHeader(workbox)).toHaveText(/Workspace$/);
+
+  await expect(rows.filter({ hasText: "alpha commit one" })).toBeVisible();
+  await expect(rows.filter({ hasText: "beta commit one" })).toHaveCount(0);
 });
