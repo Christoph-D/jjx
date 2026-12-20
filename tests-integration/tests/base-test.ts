@@ -491,6 +491,9 @@ async function dragSash(page: Page, sash: Locator, dx: number, dy: number) {
   await page.mouse.down();
   await page.mouse.move(x + dx, y + dy, { steps: 10 });
   await page.mouse.up();
+  await page.evaluate(
+    () => new Promise<void>((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve()))),
+  );
 }
 
 // Widens the sidebar by dragging the sash between it and the editor area.
