@@ -31,7 +31,7 @@ import {
 import { getMergeEditorConfigs } from "./jj-editor";
 import { CancelledError, handleJJCommand, type ProcessOutput } from "./process";
 
-function registerCommand<T extends unknown[]>(
+export function registerCommand<T extends unknown[]>(
   context: vscode.ExtensionContext,
   command: string,
   callback: (...args: T) => Promise<void>,

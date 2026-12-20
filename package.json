@@ -20,7 +20,8 @@
     "workspace"
   ],
   "activationEvents": [
-    "*"
+    "*",
+    "onView:timeline"
   ],
   "main": "./dist/main.js",
   "contributes": {
@@ -336,6 +337,40 @@
         "title": "Fetch & Push in Progress... (Click to Cancel)",
         "category": "Jujutsu",
         "icon": "$(sync~spin)"
+      },
+      {
+        "command": "jj.timelineOpenDiff",
+        "title": "View as Diff",
+        "category": "Jujutsu",
+        "icon": "$(compare-changes)"
+      },
+      {
+        "command": "jj.timelineOpenFile",
+        "title": "Open File",
+        "category": "Jujutsu",
+        "icon": "$(eye)"
+      },
+      {
+        "command": "jj.timelineOpenFileInWorkingCopy",
+        "title": "Open File in Working Copy",
+        "category": "Jujutsu",
+        "icon": "$(go-to-file)"
+      },
+      {
+        "command": "jj.timelineShowDetails",
+        "title": "Show Details of This Change",
+        "category": "Jujutsu",
+        "icon": "$(info)"
+      },
+      {
+        "command": "jj.timelineCopyChangeId",
+        "title": "Copy Change ID",
+        "category": "Jujutsu"
+      },
+      {
+        "command": "jj.timelineCopyCommitId",
+        "title": "Copy Commit ID",
+        "category": "Jujutsu"
       }
     ],
     "submenus": [
@@ -487,6 +522,48 @@
           "command": "jj.operationRestore",
           "when": "view == jjOperationLog",
           "group": "inline"
+        }
+      ],
+      "timeline/item/context": [
+        {
+          "command": "jj.timelineShowDetails",
+          "when": "timelineItem =~ /^jj:(file|folder|workspace)$/ && !listMultiSelection",
+          "group": "inline@1"
+        },
+        {
+          "command": "jj.timelineOpenDiff",
+          "when": "timelineItem == jj:file && !listMultiSelection",
+          "group": "inline@2"
+        },
+        {
+          "command": "jj.timelineOpenDiff",
+          "when": "timelineItem == jj:file && !listMultiSelection",
+          "group": "1_open@1"
+        },
+        {
+          "command": "jj.timelineOpenFile",
+          "when": "timelineItem == jj:file && !listMultiSelection",
+          "group": "1_open@2"
+        },
+        {
+          "command": "jj.timelineOpenFileInWorkingCopy",
+          "when": "timelineItem == jj:file && !listMultiSelection",
+          "group": "1_open@3"
+        },
+        {
+          "command": "jj.timelineShowDetails",
+          "when": "timelineItem =~ /^jj:(file|folder|workspace)$/ && !listMultiSelection",
+          "group": "1_open@4"
+        },
+        {
+          "command": "jj.timelineCopyChangeId",
+          "when": "timelineItem =~ /^jj:(file|folder|workspace)$/",
+          "group": "9_copy@1"
+        },
+        {
+          "command": "jj.timelineCopyCommitId",
+          "when": "timelineItem =~ /^jj:(file|folder|workspace)$/",
+          "group": "9_copy@2"
         }
       ],
       "scm/title": [
@@ -660,6 +737,30 @@
       "commandPalette": [
         {
           "command": "jj.graphFetchSubmenu.fetchAllRemotes",
+          "when": "false"
+        },
+        {
+          "command": "jj.timelineOpenDiff",
+          "when": "false"
+        },
+        {
+          "command": "jj.timelineOpenFile",
+          "when": "false"
+        },
+        {
+          "command": "jj.timelineOpenFileInWorkingCopy",
+          "when": "false"
+        },
+        {
+          "command": "jj.timelineShowDetails",
+          "when": "false"
+        },
+        {
+          "command": "jj.timelineCopyChangeId",
+          "when": "false"
+        },
+        {
+          "command": "jj.timelineCopyCommitId",
           "when": "false"
         },
         {
@@ -893,7 +994,7 @@
             "Open the file at the clicked revision",
             "Open the file in the working copy"
           ],
-          "description": "Action when clicking a file in the change view",
+          "description": "Action when clicking a file in the change view or an entry of a file's timeline",
           "scope": "resource"
         },
         "jjx.elideImmutableCommits": {
@@ -912,7 +1013,7 @@
         "jjx.logLimit": {
           "type": "number",
           "default": 500,
-          "description": "Maximum number of commits shown in the graph view. Smaller values improve performance, higher values show more history.",
+          "description": "Maximum number of commits shown in the graph view and loaded for the Timeline view. Smaller values improve performance, higher values show more history.",
           "scope": "resource",
           "minimum": 1
         },

@@ -7,7 +7,9 @@ import {
   LOG_TEMPLATE,
   buildLogTemplate,
   buildOperationTemplate,
+  buildFileLogTemplate,
   CONFLICTED_FILES_TEMPLATE,
+  PATH_LOG_TEMPLATE,
   WORKSPACE_LIST_TEMPLATE,
 } from "../template-builder";
 
@@ -256,5 +258,56 @@ describe("TemplateBuilder Test Suite", () => {
     assert.ok(result.includes("self.attributes()"));
     assert.ok(!result.includes("self.tags()"));
     assert.ok(result.includes('\\"attributes\\"'), "JSON key is 'attributes'");
+  });
+
+  it("PATH_LOG_TEMPLATE emits one JSON object per commit with a UTC author date", () => {
+    assert.ok(PATH_LOG_TEMPLATE.endsWith('++ "}\\n"'), "each commit is printed on its own line");
+    for (const key of [
+      "change_id",
+      "change_id_shortest",
+      "change_offset",
+      "divergent",
+      "commit_id",
+      "author",
+      "authored_date",
+      "description",
+      "current_working_copy",
+      "immutable",
+      "conflict",
+      "mine",
+      "local_bookmarks",
+      "local_tags",
+    ]) {
+      assert.ok(PATH_LOG_TEMPLATE.includes(`\\"${key}\\": `), `JSON key '${key}' is emitted`);
+    }
+    assert.ok(
+      PATH_LOG_TEMPLATE.includes('author.timestamp().utc().format("%FT%H:%M:%SZ")'),
+      "the author date is a parseable UTC timestamp",
+    );
+    assert.ok(!PATH_LOG_TEMPLATE.includes("diff_files"), "no diff data unless a file is logged");
+  });
+
+  it("buildFileLogTemplate() adds the diff entry of the given file only", () => {
+    const result = buildFileLogTemplate("src/a.ts");
+    assert.ok(result.endsWith('++ "}\\n"'), "each commit is printed on its own line");
+    assert.ok(!result.includes("self.diff().files().map("), "the unfiltered diff is never listed");
+    assert.ok(
+      result.includes(
+        `self.diff().files().filter(|e| e.source().path().display() == "src/a.ts" ` +
+          `|| e.target().path().display() == "src/a.ts").map(|entry| `,
+      ),
+      "diff entries are filtered to the file by jj",
+    );
+    for (const key of ["status_char", "source_path", "target_path", "is_conflict"]) {
+      assert.ok(result.includes(`\\"${key}\\": `), `diff entry key '${key}' is emitted`);
+    }
+  });
+
+  it("buildFileLogTemplate() escapes quotes and backslashes in the path", () => {
+    const result = buildFileLogTemplate('d\\ir/q".txt');
+    assert.ok(
+      result.includes(`e.target().path().display() == "d\\\\ir/q\\".txt"`),
+      "the path is embedded as an escaped jj string literal",
+    );
   });
 });

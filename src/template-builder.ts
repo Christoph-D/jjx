@@ -105,6 +105,13 @@ export function generateTemplate(fields: TemplateFields): string {
   return `"{" ++ ${fieldsStr} ++ "}\\n"`;
 }
 
+const DIFF_FILE_ENTRY_FIELDS: TemplateFields = {
+  status_char: { type: "string", expr: "entry.status_char()" },
+  source_path: { type: "string", expr: "entry.source().path().display()" },
+  target_path: { type: "string", expr: "entry.target().path().display()" },
+  is_conflict: { type: "boolean", expr: "entry.target().conflict()" },
+};
+
 const SHOW_ENTRY_FIELDS: TemplateFields = {
   change_id: { type: "string", expr: "change_id" },
   change_id_shortest: { type: "string", expr: "change_id.shortest()" },
@@ -132,12 +139,7 @@ const SHOW_ENTRY_FIELDS: TemplateFields = {
     type: "array",
     expr: "self.diff().files()",
     loopVar: "entry",
-    contents: {
-      status_char: { type: "string", expr: "entry.status_char()" },
-      source_path: { type: "string", expr: "entry.source().path().display()" },
-      target_path: { type: "string", expr: "entry.target().path().display()" },
-      is_conflict: { type: "boolean", expr: "entry.target().conflict()" },
-    },
+    contents: DIFF_FILE_ENTRY_FIELDS,
   },
   conflicted_files: {
     type: "string_array",
@@ -193,12 +195,7 @@ const STATUS_ENTRY_FIELDS: TemplateFields = {
     type: "array",
     expr: "self.diff().files()",
     loopVar: "entry",
-    contents: {
-      status_char: { type: "string", expr: "entry.status_char()" },
-      source_path: { type: "string", expr: "entry.source().path().display()" },
-      target_path: { type: "string", expr: "entry.target().path().display()" },
-      is_conflict: { type: "boolean", expr: "entry.target().conflict()" },
-    },
+    contents: DIFF_FILE_ENTRY_FIELDS,
   },
   conflicted_files: {
     type: "string_array",
@@ -315,18 +312,59 @@ const DIFF_FILES_FIELD: TemplateFields = {
     type: "array",
     expr: "self.diff().files()",
     loopVar: "entry",
-    contents: {
-      status_char: { type: "string", expr: "entry.status_char()" },
-      source_path: { type: "string", expr: "entry.source().path().display()" },
-      target_path: { type: "string", expr: "entry.target().path().display()" },
-      is_conflict: { type: "boolean", expr: "entry.target().conflict()" },
-    },
+    contents: DIFF_FILE_ENTRY_FIELDS,
   },
   conflicted_files: {
     type: "string_array",
     expr: "self.conflicted_files()",
     loopVar: "f",
     value: "f.path().display()",
+  },
+};
+
+/**
+ * The commit fields the Timeline view lists (see `JJRepository.logPaths`): identity, author,
+ * description, and local refs, with the author date as a parseable UTC timestamp.
+ */
+const PATH_LOG_FIELDS: TemplateFields = {
+  change_id: { type: "string", expr: "change_id" },
+  change_id_shortest: { type: "string", expr: "change_id.shortest()" },
+  change_offset: {
+    type: "string",
+    expr: 'if(self.change_offset(), self.change_offset(), "")',
+  },
+  commit_id: { type: "string", expr: "commit_id" },
+  divergent: { type: "boolean", expr: "self.divergent()" },
+  author: {
+    type: "dict",
+    contents: {
+      name: { type: "string", expr: "author.name()" },
+      email: { type: "string", expr: "author.email()" },
+    },
+  },
+  authored_date: {
+    type: "string",
+    expr: 'author.timestamp().utc().format("%FT%H:%M:%SZ")',
+  },
+  description: { type: "string", expr: "description" },
+  current_working_copy: {
+    type: "boolean",
+    expr: "self.current_working_copy()",
+  },
+  immutable: { type: "boolean", expr: "self.immutable()" },
+  conflict: { type: "boolean", expr: "self.conflict()" },
+  mine: { type: "boolean", expr: "self.mine()" },
+  local_bookmarks: {
+    type: "string_array",
+    expr: "self.local_bookmarks()",
+    loopVar: "b",
+    value: "b.name()",
+  },
+  local_tags: {
+    type: "string_array",
+    expr: "self.local_tags()",
+    loopVar: "t",
+    value: "t.name()",
   },
 };
 
@@ -346,6 +384,26 @@ export function buildLogTemplate(opts?: { includeFiles?: boolean }): string {
  */
 export function buildDetailsTemplate(): string {
   return generateTemplate({ ...LOG_ENTRY_FIELDS, ...DIFF_FILES_FIELD, ...DIFF_STATS_FIELDS });
+}
+
+/**
+ * Builds the `jj log` JSON template for the Timeline view of a single file: {@link PATH_LOG_TEMPLATE}
+ * plus the commit's diff entry for the repo-relative `path` (`diff_files`, at most one entry).
+ * jj filters the entries, so commits touching many other files do not bloat the output.
+ */
+export function buildFileLogTemplate(path: string): string {
+  const literal = `"${escapeTemplateString(path)}"`;
+  return generateTemplate({
+    ...PATH_LOG_FIELDS,
+    diff_files: {
+      type: "array",
+      expr:
+        `self.diff().files().filter(|e| e.source().path().display() == ${literal} ` +
+        `|| e.target().path().display() == ${literal})`,
+      loopVar: "entry",
+      contents: DIFF_FILE_ENTRY_FIELDS,
+    },
+  });
 }
 
 /**
@@ -421,6 +479,7 @@ const REMOTE_REF_STATUS_FIELDS: TemplateFields = {
 export const SHOW_TEMPLATE = generateTemplate(SHOW_ENTRY_FIELDS);
 export const STATUS_TEMPLATE = generateTemplate(STATUS_ENTRY_FIELDS);
 export const LOG_TEMPLATE = buildLogTemplate();
+export const PATH_LOG_TEMPLATE = generateTemplate(PATH_LOG_FIELDS);
 export const DIFF_STATS_TEMPLATE = generateTemplate(DIFF_STATS_FIELDS);
 export const CONFLICTED_FILES_TEMPLATE = generateTemplate(CONFLICTED_FILES_FIELDS);
 export const BOOKMARK_TRACKING_INFO_TEMPLATE = generateTemplate(BOOKMARK_TRACKING_INFO_FIELDS);

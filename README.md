@@ -20,6 +20,7 @@ system.
 - Operation log with undo/redo
 - Compare two changes with a diff or interdiff
 - Interactively split a change into two changes (`jj split`)
+- File history in VS Code's built-in Timeline view
 - Handles divergent commits, conflicted bookmarks, and more
 
 ## 📖 Full Feature List
@@ -85,6 +86,8 @@ system.
 - Right-click context menu: View as diff, open at revision, open in working copy, copy paths
 - Configurable file click action: View as diff, open at revision, open in working copy
 - Line-by-line blame annotations (optional)
+- File history in VS Code's built-in Timeline view (Explorer → Timeline, or right-click a file or folder → Open
+  Timeline)
 
 ### 💫 Change management
 

@@ -73,6 +73,7 @@ and error messages for failing or noisy results. Read the resulting log to diagn
 | `src/file-system-provider.ts`    | Virtual file system for `jj://` URIs                              |
 | `src/uri.ts`                     | Constructs and parses `jj://` scheme URIs                         |
 | `src/annotations.ts`             | Inline editor decorations showing change IDs (`jj file annotate`) |
+| `src/timeline.ts`                | File, folder, and workspace history for the Timeline view         |
 | `src/diff-utils.ts`              | Line-level diff computation for editor decorations                |
 | `src/ipc/`                       | IPC server/client for extension subprocess communication          |
 | `src/jj-editor.ts`               | External editor integration (`jj edit`, squash, merge, diff)      |

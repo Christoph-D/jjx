@@ -14,6 +14,8 @@ import {
   REMOTE_REF_STATUS_TEMPLATE,
   CONFLICTED_FILES_TEMPLATE,
   WORKSPACE_LIST_TEMPLATE,
+  PATH_LOG_TEMPLATE,
+  buildFileLogTemplate,
 } from "./template-builder";
 import { spawn } from "cross-spawn";
 import type { ChildProcess } from "child_process";
@@ -31,6 +33,7 @@ import { parseFileStatuses, type ParsedFileStatuses, parseUntrackedFileStatuses 
 import { parseGitDiffLineCounts } from "./parse-git-diff";
 import { readSnapshotDir, readSnapshotFile } from "./diff-snapshot";
 import { parseInterdiffSummary } from "./parse-interdiff-summary";
+import { parsePathLog, type PathLogEntry } from "./parse-path-log";
 import { logger } from "./logger";
 import { quoteJjName } from "./quote";
 import {
@@ -141,6 +144,16 @@ export interface GetUntrackedFilesOptions extends ReadOptions {
 
 export interface LogOptions extends ReadOptions {
   includeFiles?: boolean;
+}
+
+export interface LogPathsOptions extends ReadOptions {
+  /**
+   * Repo-relative file (forward slashes) whose change in each commit is reported via
+   * {@link PathLogEntry.fileChange}.
+   */
+  filePath?: string;
+  /** Maximum number of commits, counted from the newest. */
+  limit?: number;
 }
 
 interface JJCommandReadOptions extends ReadOptions {
@@ -1069,6 +1082,31 @@ export class JJRepository {
     }
 
     return entries;
+  }
+
+  /**
+   * Lists, newest first, the commits matching `revset` (e.g. `files(<fileset>)` or the graph's
+   * revset) with the fields the Timeline view needs. When `filePath` is given, jj also reports
+   * how each commit changed that file.
+   */
+  async logPaths(revset: string, options: LogPathsOptions = {}): Promise<PathLogEntry[]> {
+    const { token, operationId } = options;
+    const template = options.filePath === undefined ? PATH_LOG_TEMPLATE : buildFileLogTemplate(options.filePath);
+    const output = (
+      await this.jjCommandRead(
+        [
+          "log",
+          "--no-graph",
+          "-r",
+          revset,
+          "-T",
+          template,
+          ...(options.limit !== undefined ? ["-n", options.limit.toString()] : []),
+        ],
+        { token, operationId },
+      )
+    ).toString();
+    return parsePathLog(output, options.filePath);
   }
 
   /**

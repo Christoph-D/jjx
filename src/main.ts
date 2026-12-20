@@ -13,6 +13,7 @@ import { registerAnnotations } from "./annotations";
 import { createPolling, initInfrastructure } from "./polling";
 import { registerColocatedCheck } from "./colocated-check";
 import { isComparisonDiffUri, isDeletedDiffUri } from "./uri";
+import { registerTimeline } from "./timeline";
 import { getActiveTextEditorDiff } from "./vscode-utils";
 
 export async function activate(context: vscode.ExtensionContext) {
@@ -56,6 +57,7 @@ export async function activate(context: vscode.ExtensionContext) {
   const state = createExtensionState(context, workspaceSCM);
 
   registerPreInitCommands(state);
+  registerTimeline(state);
 
   state.onInit(() => {
     registerInitCommands(state);
