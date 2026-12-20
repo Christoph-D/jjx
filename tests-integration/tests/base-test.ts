@@ -186,6 +186,14 @@ export const test = base.extend<TestFixtures, WorkerFixtures>({
         "diffEditor.renderSideBySideInlineBreakpoint": 50,
         "jjx.showTooltips": false, // tooltips interfere with mouse positioning
         "jjx.pollIntervalSeconds": 5,
+        "telemetry.telemetryLevel": "off",
+        "update.mode": "none",
+        "update.showReleaseNotes": false,
+        "extensions.autoCheckUpdates": false,
+        "extensions.autoUpdate": false,
+        "extensions.ignoreRecommendations": true,
+        "workbench.enableExperiments": false,
+        "workbench.settings.enableNaturalLanguageSearch": false,
         "window.dialogStyle": "custom",
         "window.menuStyle": "custom",
         "window.autoDetectColorScheme": false,
@@ -207,6 +215,8 @@ export const test = base.extend<TestFixtures, WorkerFixtures>({
       );
     }
 
+    const traceLogging = testInfo.retry > 0 || process.env.JJX_TEST_TRACE === "1";
+
     const electronApp = await _electron.launch({
       executablePath: vscodePath,
       args: [
@@ -226,7 +236,7 @@ export const test = base.extend<TestFixtures, WorkerFixtures>({
               "--disable-features=CalculateNativeWinOcclusion",
             ]
           : []),
-        "--log=trace",
+        ...(traceLogging ? ["--log=trace"] : []),
         `--extensionDevelopmentPath=${extensionPath}`,
         `--extensions-dir=${path.join(cachePath, "extensions")}`,
         `--user-data-dir=${userDataDir}`,
@@ -572,7 +582,8 @@ function isJujutsuXChannelLog(relPath: string): boolean {
 // Reads VS Code's on-disk "Jujutsu X" output channel log and surfaces it after a
 // failing test. VS Code writes the channel to
 // `<userDataDir>/logs/<session>/window*/exthost/jjx.jjx/Jujutsu X.log`. VS Code
-// is launched with `--log=trace`, so logger.trace()/debug() lines are captured.
+// is launched with `--log=trace` on retries and when JJX_TEST_TRACE=1, so
+// logger.trace()/debug() lines are captured.
 async function dumpExtensionLogs(userDataDir: string, testInfo: TestInfo): Promise<void> {
   const logsRoot = path.join(userDataDir, "logs");
   const sessionDir = await newestSubdir(logsRoot);
