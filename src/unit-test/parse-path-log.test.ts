@@ -97,6 +97,19 @@ describe("parsePathLog Test Suite", () => {
     assert.deepEqual(copiedAway.fileChange, { type: "C", renamedTo: "src/b.ts", removed: false });
   });
 
+  it("prefers the target-side entry when the file is both renamed away and copied into place", () => {
+    const renamedAway = { status_char: "R", source_path: "src/a.ts", target_path: "src/b.ts", is_conflict: false };
+    const copiedIn = { status_char: "C", source_path: "src/other.ts", target_path: "src/a.ts", is_conflict: false };
+
+    // jj's entry order is not defined, so both orders must yield the same result.
+    const [renameFirst, copyFirst] = parsePathLog(
+      [line({ diff_files: [renamedAway, copiedIn] }), line({ diff_files: [copiedIn, renamedAway] })].join("\n"),
+      "src/a.ts",
+    );
+    assert.deepEqual(renameFirst.fileChange, { type: "C", renamedFrom: "src/other.ts", removed: false });
+    assert.deepEqual(copyFirst.fileChange, { type: "C", renamedFrom: "src/other.ts", removed: false });
+  });
+
   it("omits the file change when the commit has no diff entry for the file", () => {
     const entries = parsePathLog(line({ diff_files: [] }), "src/a.ts");
     assert.equal(entries[0].fileChange, undefined);

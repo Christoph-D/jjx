@@ -72,6 +72,15 @@ function toFileChange(entry: DiffFileEntry, filePath: string): PathFileChange {
 }
 
 /**
+ * The commit's diff entry that describes how `filePath` looks after the commit: the one whose target
+ * is the file, e.g. when another file was renamed or copied into its place. Falls back to the first
+ * entry, which is the file's source-side entry when it was only renamed or copied away.
+ */
+function diffEntryForFile(diffFiles: DiffFileEntry[], filePath: string): DiffFileEntry {
+  return diffFiles.find((diffFile) => diffFile.target_path === filePath) ?? diffFiles[0];
+}
+
+/**
  * Parses the JSON lines printed by `jj log -T PATH_LOG_TEMPLATE` (or `buildFileLogTemplate`) into
  * {@link PathLogEntry}s, in the printed order. `filePath` is the repo-relative file the log was
  * restricted to, if any; its diff entry is turned into {@link PathLogEntry.fileChange}.
@@ -102,7 +111,7 @@ export function parsePathLog(output: string, filePath?: string): PathLogEntry[] 
     bookmarks: entry.local_bookmarks,
     tags: entry.local_tags,
     ...(filePath !== undefined && entry.diff_files?.length
-      ? { fileChange: toFileChange(entry.diff_files[0], filePath) }
+      ? { fileChange: toFileChange(diffEntryForFile(entry.diff_files, filePath), filePath) }
       : {}),
   }));
 }
