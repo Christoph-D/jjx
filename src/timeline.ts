@@ -419,6 +419,8 @@ class JJTimelineProvider implements vscode.TimelineProvider, vscode.WorkspaceTim
             loadedOperationIds.set(repo.repositoryRoot, operationId);
             return this.createItems(result.value, "workspace", repo.repository, undefined);
           })
+          // Repositories have no order relative to each other; their timestamps preserve each
+          // repository's log order, so sorting by them merges the repositories chronologically.
           .sort((a, b) => b.timestamp - a.timestamp);
         this.remember(WORKSPACE_CACHE_KEY, { operationIds: loadedOperationIds, items, explicit });
       }
@@ -434,28 +436,20 @@ class JJTimelineProvider implements vscode.TimelineProvider, vscode.WorkspaceTim
     repository: JJRepository,
     filePath: string | undefined,
   ): JJTimelineItem[] {
-    return entries
-      .map((entry) => this.createItem(entry, kind, repository, filePath))
-      .sort((a, b) => b.timestamp - a.timestamp);
+    const timestamps = monotoneTimestamps(entries);
+    return entries.map((entry, index) => this.createItem(entry, timestamps[index], kind, repository, filePath));
   }
 
   private createItem(
     entry: PathLogEntry,
+    timestamp: number,
     kind: TimelineKind,
     repository: JJRepository,
     filePath: string | undefined,
   ): JJTimelineItem {
     const repositoryRoot = repository.repositoryRoot;
     const label = itemLabel(entry);
-    const item = new JJTimelineItem(
-      label,
-      // The working copy is the current state; keep it on top even if its change is older.
-      entry.currentWorkingCopy ? Date.now() : Date.parse(entry.authoredDate),
-      entry,
-      repository,
-      kind,
-      filePath,
-    );
+    const item = new JJTimelineItem(label, timestamp, entry, repository, kind, filePath);
     item.id = entry.commitId;
     item.iconPath = new vscode.ThemeIcon(entry.currentWorkingCopy ? "edit" : "git-commit");
     const rev = revLabel(item);
@@ -479,6 +473,22 @@ class JJTimelineProvider implements vscode.TimelineProvider, vscode.WorkspaceTim
     }
     return item;
   }
+}
+
+/**
+ * Timestamps for entries in the order jj reported them. VS Code sorts timeline items by timestamp,
+ * so the timestamps are clamped to be strictly decreasing in that order, which keeps jj's
+ * topological order (important for merge commits) in the Timeline view.
+ */
+export function monotoneTimestamps(
+  entries: readonly Pick<PathLogEntry, "authoredDate" | "currentWorkingCopy">[],
+): number[] {
+  let previous = Number.POSITIVE_INFINITY;
+  return entries.map((entry) => {
+    const raw = entry.currentWorkingCopy ? Date.now() : Date.parse(entry.authoredDate);
+    previous = Math.min(raw, previous - 1);
+    return previous;
+  });
 }
 
 function itemLabel(entry: PathLogEntry): string {

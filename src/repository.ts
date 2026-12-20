@@ -1093,8 +1093,8 @@ export class JJRepository {
   }
 
   /**
-   * Lists, newest first, the commits matching `revset` (e.g. `files(<fileset>)` or the graph's
-   * revset) with the fields the Timeline view needs. When `filePath` is given, jj also reports
+   * Lists the commits matching `revset` (e.g. `files(<fileset>)` or the graph's revset), in jj's
+   * log order, with the fields the Timeline view needs. When `filePath` is given, jj also reports
    * how each commit changed that file.
    */
   async logPaths(revset: string, options: LogPathsOptions = {}): Promise<PathLogEntry[]> {
