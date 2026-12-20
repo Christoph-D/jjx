@@ -4,7 +4,6 @@ import path from "path";
 
 const vscodePathFile = path.join(__dirname, ".vscode-path");
 const vscodeVersionFile = path.join(__dirname, "vscode-version.json");
-const MAX_AGE_MS = 3 * 24 * 60 * 60 * 1000;
 
 type VscodeInfo = {
   version: string;
@@ -17,10 +16,6 @@ function readVscodeVersion(): string {
 
 function readVscodeInfo(): VscodeInfo | undefined {
   if (!fs.existsSync(vscodePathFile)) {
-    return undefined;
-  }
-  const stats = fs.statSync(vscodePathFile);
-  if (Date.now() - stats.mtimeMs > MAX_AGE_MS) {
     return undefined;
   }
   try {

@@ -11,6 +11,11 @@ on:
         description: Artifact name for the merged Playwright HTML report
         type: string
         required: true
+      dist-artifact-name:
+        description: Artifact name containing a prebuilt extension dist/ directory; builds in each shard when empty
+        type: string
+        required: false
+        default: ""
 
 jobs:
   playwright:
@@ -36,6 +41,14 @@ jobs:
 
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
+
+      - name: Cache VS Code
+        uses: actions/cache@v6
+        with:
+          path: |
+            .vscode-test/vscode-*
+            tests-integration/.vscode-path
+          key: vscode-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('tests-integration/vscode-version.json') }}
 
       - name: Cache jj (Linux)
         id: cache-jj-linux
@@ -95,7 +108,15 @@ jobs:
         if: runner.os == 'Windows'
         run: echo "C:\jj" | Out-File -FilePath $env:GITHUB_PATH -Append
 
+      - name: Download extension build
+        if: inputs.dist-artifact-name != ''
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: ${{ inputs.dist-artifact-name }}
+          path: dist
+
       - name: Build extension
+        if: inputs.dist-artifact-name == ''
         run: pnpm run build
 
       - name: Playwright tests (shard ${{ matrix.shardIndex }}/${{ matrix.shardTotal }})

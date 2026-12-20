@@ -40,9 +40,20 @@ jobs:
       - name: Unit tests
         run: pnpm run unit-test
 
+      - name: Build extension
+        run: node esbuild.js --production
+
+      - name: Upload extension build
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: extension-dist
+          path: dist/
+          retention-days: 1
+
   integration-tests:
     needs: build
     uses: ./.github/workflows/integration-tests.yml
     with:
       runner: ubuntu-latest
       report-name: ${{ inputs.report-name || 'playwright-report' }}
+      dist-artifact-name: extension-dist
