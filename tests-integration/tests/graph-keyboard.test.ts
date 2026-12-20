@@ -3,81 +3,7 @@ import type { Frame } from "@playwright/test";
 import { getParents } from "../test-repo";
 import { changeIdFromLogEntry, formatChangeIdShort, maxChangeIdPrefixLength } from "../../src/utils.js";
 
-test("arrow keys move the selection in the graph", async ({ graphFrame, testRepo, workbox }) => {
-  await testRepo.commitFile("a.txt", "content a", "commit A");
-  await testRepo.commitFile("b.txt", "content b", "commit B");
-  await testRepo.commitFile("c.txt", "content c", "commit C");
-
-  // Tagging @- makes its ancestors immutable, which elides them below commit C.
-  await testRepo.createTag("test-tag", "@-");
-
-  const nodes = graphFrame.locator("#nodes > div");
-  const selectedNodes = graphFrame.locator("#nodes > div[data-selected]");
-  await expect(nodes).toHaveCount(3); // @, commit C, elided
-
-  const elidedNode = graphFrame.locator('#nodes > div[data-change-id^="~"]');
-  await expect(elidedNode).toBeVisible();
-
-  // The rows are not focusable; clicking the elided row gives the webview itself focus
-  // without changing the selection (plain clicks on elided rows are ignored).
-  await elidedNode.click();
-  await expect(selectedNodes).toHaveCount(0);
-
-  await test.step("ArrowDown from an empty selection starts at the top change", async () => {
-    await workbox.keyboard.press("ArrowDown");
-    await expect(nodes.nth(0)).toHaveAttribute("data-selected");
-    await expect(nodes.nth(1)).not.toHaveAttribute("data-selected");
-  });
-
-  await test.step("ArrowDown moves the selection down one row", async () => {
-    await workbox.keyboard.press("ArrowDown");
-    await expect(nodes.nth(0)).not.toHaveAttribute("data-selected");
-    await expect(nodes.nth(1)).toHaveAttribute("data-selected");
-  });
-
-  await test.step("ArrowDown at the last change does nothing (no wrap, elided rows skipped)", async () => {
-    await workbox.keyboard.press("ArrowDown");
-    await expect(nodes.nth(1)).toHaveAttribute("data-selected");
-    await expect(elidedNode).not.toHaveAttribute("data-selected");
-  });
-
-  await test.step("ArrowUp moves the selection up one row", async () => {
-    await workbox.keyboard.press("ArrowUp");
-    await expect(nodes.nth(0)).toHaveAttribute("data-selected");
-    await expect(nodes.nth(1)).not.toHaveAttribute("data-selected");
-  });
-
-  await test.step("ArrowUp at the top-most change does nothing", async () => {
-    await workbox.keyboard.press("ArrowUp");
-    await expect(nodes.nth(0)).toHaveAttribute("data-selected");
-  });
-
-  await test.step("ArrowUp from an empty selection starts at the bottom-most selectable change", async () => {
-    // Ctrl/Cmd+click toggles the selected change back out of the selection.
-    await nodes.nth(0).click({ modifiers: [mod] });
-    await expect(selectedNodes).toHaveCount(0);
-
-    await workbox.keyboard.press("ArrowUp");
-    await expect(nodes.nth(1)).toHaveAttribute("data-selected");
-    await expect(nodes.nth(0)).not.toHaveAttribute("data-selected");
-  });
-
-  await test.step("arrows treat a multi-selection as its last selected change", async () => {
-    // Plain click on @ sets the anchor, shift+click extends to commit C.
-    await nodes.nth(0).click();
-    await nodes.nth(1).click({ modifiers: ["Shift"] });
-    await expect(nodes.nth(0)).toHaveAttribute("data-selected");
-    await expect(nodes.nth(1)).toHaveAttribute("data-selected");
-
-    // The last selected change (commit C) is the reference, so ArrowUp selects
-    // the single change above it.
-    await workbox.keyboard.press("ArrowUp");
-    await expect(nodes.nth(0)).toHaveAttribute("data-selected");
-    await expect(nodes.nth(1)).not.toHaveAttribute("data-selected");
-  });
-});
-
-test("shift+arrow keys extend the selection in the graph", async ({ graphFrame, testRepo, workbox }) => {
+test("arrow keys move and extend the selection in the graph", async ({ graphFrame, testRepo, workbox }) => {
   await testRepo.commitFile("a.txt", "content a", "commit A");
   await testRepo.commitFile("b.txt", "content b", "commit B");
   await testRepo.commitFile("c.txt", "content c", "commit C");
@@ -86,74 +12,148 @@ test("shift+arrow keys extend the selection in the graph", async ({ graphFrame, 
   const selectedNodes = graphFrame.locator("#nodes > div[data-selected]");
   await expect(nodes).toHaveCount(5); // @, commit C, commit B, commit A, root
 
-  // Clicking the row both selects it and gives the webview keyboard focus.
-  await nodes.nth(1).click(); // commit C
-  await expect(nodes.nth(1)).toHaveAttribute("data-selected");
-
-  await test.step("Shift+ArrowDown extends the selection downward one row", async () => {
-    await workbox.keyboard.press("Shift+ArrowDown");
+  await test.step("shift+arrow keys extend the selection in the graph", async () => {
+    // Clicking the row both selects it and gives the webview keyboard focus.
+    await nodes.nth(1).click(); // commit C
     await expect(nodes.nth(1)).toHaveAttribute("data-selected");
-    await expect(nodes.nth(2)).toHaveAttribute("data-selected");
-    await expect(selectedNodes).toHaveCount(2);
+
+    await test.step("Shift+ArrowDown extends the selection downward one row", async () => {
+      await workbox.keyboard.press("Shift+ArrowDown");
+      await expect(nodes.nth(1)).toHaveAttribute("data-selected");
+      await expect(nodes.nth(2)).toHaveAttribute("data-selected");
+      await expect(selectedNodes).toHaveCount(2);
+    });
+
+    await test.step("repeated Shift+ArrowDown presses keep extending downward", async () => {
+      await workbox.keyboard.press("Shift+ArrowDown");
+      await expect(nodes.nth(1)).toHaveAttribute("data-selected");
+      await expect(nodes.nth(2)).toHaveAttribute("data-selected");
+      await expect(nodes.nth(3)).toHaveAttribute("data-selected");
+      await expect(selectedNodes).toHaveCount(3);
+    });
+
+    await test.step("Shift+ArrowDown extends to the root change as the last row", async () => {
+      await workbox.keyboard.press("Shift+ArrowDown");
+      await expect(selectedNodes).toHaveCount(4);
+      await expect(nodes.nth(4)).toHaveAttribute("data-selected");
+    });
+
+    await test.step("Shift+ArrowDown at the last change does nothing (no wrap)", async () => {
+      await workbox.keyboard.press("Shift+ArrowDown");
+      await expect(selectedNodes).toHaveCount(4);
+    });
+
+    await test.step("Shift+ArrowUp shrinks the grown range", async () => {
+      await workbox.keyboard.press("Shift+ArrowUp");
+      await expect(selectedNodes).toHaveCount(3);
+      await expect(nodes.nth(1)).toHaveAttribute("data-selected");
+      await expect(nodes.nth(2)).toHaveAttribute("data-selected");
+      await expect(nodes.nth(3)).toHaveAttribute("data-selected");
+      await expect(nodes.nth(4)).not.toHaveAttribute("data-selected");
+    });
+
+    await test.step("Shift+ArrowUp shrinks back to the anchor", async () => {
+      await workbox.keyboard.press("Shift+ArrowUp");
+      await workbox.keyboard.press("Shift+ArrowUp");
+      await expect(selectedNodes).toHaveCount(1);
+      await expect(nodes.nth(1)).toHaveAttribute("data-selected");
+    });
+
+    await test.step("Shift+ArrowUp extends upward past the anchor", async () => {
+      await workbox.keyboard.press("Shift+ArrowUp");
+      await expect(selectedNodes).toHaveCount(2);
+      await expect(nodes.nth(0)).toHaveAttribute("data-selected");
+      await expect(nodes.nth(1)).toHaveAttribute("data-selected");
+    });
+
+    await test.step("Shift+ArrowUp at the top-most change does nothing", async () => {
+      await workbox.keyboard.press("Shift+ArrowUp");
+      await expect(selectedNodes).toHaveCount(2);
+    });
+
+    await test.step("plain ArrowDown still collapses to a single selection", async () => {
+      await workbox.keyboard.press("ArrowDown");
+      await expect(selectedNodes).toHaveCount(1);
+      await expect(nodes.nth(1)).toHaveAttribute("data-selected");
+    });
+
+    await test.step("plain ArrowUp still collapses to a single selection", async () => {
+      await workbox.keyboard.press("ArrowUp");
+      await expect(selectedNodes).toHaveCount(1);
+      await expect(nodes.nth(0)).toHaveAttribute("data-selected");
+    });
   });
 
-  await test.step("repeated Shift+ArrowDown presses keep extending downward", async () => {
-    await workbox.keyboard.press("Shift+ArrowDown");
-    await expect(nodes.nth(1)).toHaveAttribute("data-selected");
-    await expect(nodes.nth(2)).toHaveAttribute("data-selected");
-    await expect(nodes.nth(3)).toHaveAttribute("data-selected");
-    await expect(selectedNodes).toHaveCount(3);
-  });
+  await test.step("arrow keys move the selection in the graph", async () => {
+    // Tagging @- makes its ancestors immutable, which elides them below commit C.
+    await testRepo.createTag("test-tag", "@-");
+    await expect(nodes).toHaveCount(3); // @, commit C, elided
+    const elidedNode = graphFrame.locator('#nodes > div[data-change-id^="~"]');
+    await expect(elidedNode).toBeVisible();
 
-  await test.step("Shift+ArrowDown extends to the root change as the last row", async () => {
-    await workbox.keyboard.press("Shift+ArrowDown");
-    await expect(selectedNodes).toHaveCount(4);
-    await expect(nodes.nth(4)).toHaveAttribute("data-selected");
-  });
+    // Clear any selection left over from the previous step.
+    if ((await selectedNodes.count()) > 0) {
+      await selectedNodes.first().click({ modifiers: [mod] });
+    }
+    await expect(selectedNodes).toHaveCount(0);
 
-  await test.step("Shift+ArrowDown at the last change does nothing (no wrap)", async () => {
-    await workbox.keyboard.press("Shift+ArrowDown");
-    await expect(selectedNodes).toHaveCount(4);
-  });
+    // The rows are not focusable; clicking the elided row gives the webview itself focus
+    // without changing the selection (plain clicks on elided rows are ignored).
+    await elidedNode.click();
+    await expect(selectedNodes).toHaveCount(0);
 
-  await test.step("Shift+ArrowUp shrinks the grown range", async () => {
-    await workbox.keyboard.press("Shift+ArrowUp");
-    await expect(selectedNodes).toHaveCount(3);
-    await expect(nodes.nth(1)).toHaveAttribute("data-selected");
-    await expect(nodes.nth(2)).toHaveAttribute("data-selected");
-    await expect(nodes.nth(3)).toHaveAttribute("data-selected");
-    await expect(nodes.nth(4)).not.toHaveAttribute("data-selected");
-  });
+    await test.step("ArrowDown from an empty selection starts at the top change", async () => {
+      await workbox.keyboard.press("ArrowDown");
+      await expect(nodes.nth(0)).toHaveAttribute("data-selected");
+      await expect(nodes.nth(1)).not.toHaveAttribute("data-selected");
+    });
 
-  await test.step("Shift+ArrowUp shrinks back to the anchor", async () => {
-    await workbox.keyboard.press("Shift+ArrowUp");
-    await workbox.keyboard.press("Shift+ArrowUp");
-    await expect(selectedNodes).toHaveCount(1);
-    await expect(nodes.nth(1)).toHaveAttribute("data-selected");
-  });
+    await test.step("ArrowDown moves the selection down one row", async () => {
+      await workbox.keyboard.press("ArrowDown");
+      await expect(nodes.nth(0)).not.toHaveAttribute("data-selected");
+      await expect(nodes.nth(1)).toHaveAttribute("data-selected");
+    });
 
-  await test.step("Shift+ArrowUp extends upward past the anchor", async () => {
-    await workbox.keyboard.press("Shift+ArrowUp");
-    await expect(selectedNodes).toHaveCount(2);
-    await expect(nodes.nth(0)).toHaveAttribute("data-selected");
-    await expect(nodes.nth(1)).toHaveAttribute("data-selected");
-  });
+    await test.step("ArrowDown at the last change does nothing (no wrap, elided rows skipped)", async () => {
+      await workbox.keyboard.press("ArrowDown");
+      await expect(nodes.nth(1)).toHaveAttribute("data-selected");
+      await expect(elidedNode).not.toHaveAttribute("data-selected");
+    });
 
-  await test.step("Shift+ArrowUp at the top-most change does nothing", async () => {
-    await workbox.keyboard.press("Shift+ArrowUp");
-    await expect(selectedNodes).toHaveCount(2);
-  });
+    await test.step("ArrowUp moves the selection up one row", async () => {
+      await workbox.keyboard.press("ArrowUp");
+      await expect(nodes.nth(0)).toHaveAttribute("data-selected");
+      await expect(nodes.nth(1)).not.toHaveAttribute("data-selected");
+    });
 
-  await test.step("plain ArrowDown still collapses to a single selection", async () => {
-    await workbox.keyboard.press("ArrowDown");
-    await expect(selectedNodes).toHaveCount(1);
-    await expect(nodes.nth(1)).toHaveAttribute("data-selected");
-  });
+    await test.step("ArrowUp at the top-most change does nothing", async () => {
+      await workbox.keyboard.press("ArrowUp");
+      await expect(nodes.nth(0)).toHaveAttribute("data-selected");
+    });
 
-  await test.step("plain ArrowUp still collapses to a single selection", async () => {
-    await workbox.keyboard.press("ArrowUp");
-    await expect(selectedNodes).toHaveCount(1);
-    await expect(nodes.nth(0)).toHaveAttribute("data-selected");
+    await test.step("ArrowUp from an empty selection starts at the bottom-most selectable change", async () => {
+      // Ctrl/Cmd+click toggles the selected change back out of the selection.
+      await nodes.nth(0).click({ modifiers: [mod] });
+      await expect(selectedNodes).toHaveCount(0);
+
+      await workbox.keyboard.press("ArrowUp");
+      await expect(nodes.nth(1)).toHaveAttribute("data-selected");
+      await expect(nodes.nth(0)).not.toHaveAttribute("data-selected");
+    });
+
+    await test.step("arrows treat a multi-selection as its last selected change", async () => {
+      // Plain click on @ sets the anchor, shift+click extends to commit C.
+      await nodes.nth(0).click();
+      await nodes.nth(1).click({ modifiers: ["Shift"] });
+      await expect(nodes.nth(0)).toHaveAttribute("data-selected");
+      await expect(nodes.nth(1)).toHaveAttribute("data-selected");
+
+      // The last selected change (commit C) is the reference, so ArrowUp selects
+      // the single change above it.
+      await workbox.keyboard.press("ArrowUp");
+      await expect(nodes.nth(0)).toHaveAttribute("data-selected");
+      await expect(nodes.nth(1)).not.toHaveAttribute("data-selected");
+    });
   });
 });
 

@@ -19,8 +19,8 @@ async function rightClickOutsideMenu(locator: Locator, menuId: string): Promise<
   await locator.click({ button: "right", position });
 }
 
-test("right-clicking a change outside its open context menu only closes the menu", async ({ graphFrame, testRepo }) => {
-  await testRepo.commitFile("a.txt", "content a", "A");
+test("right-clicking a change outside an open context menu only closes the menu", async ({ graphFrame, testRepo }) => {
+  const commitAId = await testRepo.commitFile("a.txt", "content a", "A");
   const nodes = graphFrame.locator("#nodes > div");
   await expect(nodes).toHaveCount(3);
   const workingCopy = nodes.nth(0);
@@ -28,43 +28,43 @@ test("right-clicking a change outside its open context menu only closes the menu
   const menu = graphFrame.locator("#context-menu");
   const changeIdA = commitA.locator('[data-role="change-id"]');
 
-  // A right-click must not alter this selection.
-  await workingCopy.click();
-  await expect(workingCopy).toHaveAttribute("data-selected");
+  await test.step("right-clicking outside a change context menu only closes it", async () => {
+    // A right-click must not alter this selection.
+    await workingCopy.click();
+    await expect(workingCopy).toHaveAttribute("data-selected");
 
-  await changeIdA.click({ button: "right" });
-  await expect(menu).toBeVisible();
+    await changeIdA.click({ button: "right" });
+    await expect(menu).toBeVisible();
 
-  // The right-click outside the menu neither moves the selection to the clicked change nor
-  // opens that change's menu afresh. (A menu stays hidden until positioned, so a re-opened
-  // one would count as not visible; it must be gone entirely.)
-  await rightClickOutsideMenu(commitA, "context-menu");
-  await expect(menu).toHaveCount(0);
-  await expect(workingCopy).toHaveAttribute("data-selected");
-  await expect(commitA).not.toHaveAttribute("data-selected");
+    // The right-click outside the menu neither moves the selection to the clicked change nor
+    // opens that change's menu afresh. (A menu stays hidden until positioned, so a re-opened
+    // one would count as not visible; it must be gone entirely.)
+    await rightClickOutsideMenu(commitA, "context-menu");
+    await expect(menu).toHaveCount(0);
+    await expect(workingCopy).toHaveAttribute("data-selected");
+    await expect(commitA).not.toHaveAttribute("data-selected");
 
-  // Only the right-click that closed the menu is swallowed; the next one opens the menu as usual.
-  await changeIdA.click({ button: "right" });
-  await expect(menu).toBeVisible();
-  await expect(workingCopy).toHaveAttribute("data-selected");
-});
+    // Only the right-click that closed the menu is swallowed; the next one opens the menu as usual.
+    await changeIdA.click({ button: "right" });
+    await expect(menu).toBeVisible();
+    await expect(workingCopy).toHaveAttribute("data-selected");
 
-test("right-clicking a change outside an open pill menu only closes the menu", async ({ graphFrame, testRepo }) => {
-  const commitAId = await testRepo.commitFile("a.txt", "content a", "A");
-  await testRepo.jjCommand(["bookmark", "create", "my-bookmark", "-r", commitAId]);
+    await graphFrame.locator("body").click({ position: { x: 1, y: 20 } });
+    await expect(menu).not.toBeVisible();
+  });
 
-  const nodes = graphFrame.locator("#nodes > div");
-  await expect(nodes).toHaveCount(3);
-  const commitA = nodes.nth(1);
-  const pill = commitA.locator('[data-bookmark="my-bookmark"]');
-  await expect(pill).toBeVisible();
+  await test.step("right-clicking outside an open pill menu only closes it", async () => {
+    await testRepo.jjCommand(["bookmark", "create", "my-bookmark", "-r", commitAId]);
+    const pill = commitA.locator('[data-bookmark="my-bookmark"]');
+    await expect(pill).toBeVisible();
 
-  await pill.click({ button: "right" });
-  const pillMenu = graphFrame.locator("#pill-context-menu");
-  await expect(pillMenu).toBeVisible();
+    await pill.click({ button: "right" });
+    const pillMenu = graphFrame.locator("#pill-context-menu");
+    await expect(pillMenu).toBeVisible();
 
-  // The change under the right-click does not open its own menu either.
-  await rightClickOutsideMenu(commitA, "pill-context-menu");
-  await expect(pillMenu).toHaveCount(0);
-  await expect(graphFrame.locator("#context-menu")).toHaveCount(0);
+    // The change under the right-click does not open its own menu either.
+    await rightClickOutsideMenu(commitA, "pill-context-menu");
+    await expect(pillMenu).toHaveCount(0);
+    await expect(graphFrame.locator("#context-menu")).toHaveCount(0);
+  });
 });

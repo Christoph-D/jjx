@@ -232,7 +232,7 @@ test("rebase commit with descendants before another via drag and drop", async ({
   }).toPass();
 });
 
-test("add and remove parent of a merge via drag and drop", async ({ graphFrame, testRepo }) => {
+test("add and remove parent of a merge via drag and drop and hide no-op actions", async ({ graphFrame, testRepo }) => {
   await testRepo.commitFile("a.txt", "content a", "A");
   await testRepo.commitFile("b.txt", "content b", "B");
   await testRepo.commitFile("c.txt", "content c", "C");
@@ -287,36 +287,21 @@ test("add and remove parent of a merge via drag and drop", async ({ graphFrame, 
       expect(getParents(logEntries, "@")).toEqual(["C"]);
     }).toPass();
   });
-});
 
-test("add parent and remove parent are hidden when they would be no-ops", async ({ graphFrame, testRepo }) => {
-  await testRepo.commitFile("a.txt", "content a", "A");
-  await testRepo.commitFile("b.txt", "content b", "B");
-  await testRepo.commitFile("c.txt", "content c", "C");
-
-  const nodes = graphFrame.locator("#nodes > div");
-  await expect(nodes).toHaveCount(5);
-
-  // Stack: A -> B -> C -> @. B is already the only parent of C.
-  const commitC = nodes.nth(1);
   const commitB = nodes.nth(2);
 
-  await commitC.dragTo(commitB);
+  await test.step("dropping onto an existing parent hides the no-op actions", async () => {
+    // Stack is A -> B -> C -> @. B is already the only parent of C.
+    await commitC.dragTo(commitB);
 
-  const rebaseWithDescendantsItem = graphFrame.locator('[data-action="rebaseWithDescendants"]');
-  await expect(rebaseWithDescendantsItem).toBeVisible();
-  await rebaseWithDescendantsItem.hover();
+    await expect(rebaseWithDescendantsItem).toBeVisible();
+    await rebaseWithDescendantsItem.hover();
 
-  // Adding B as a parent of C is a no-op, so the entry should be hidden.
-  await test.step("add parent is hidden when dropping onto an existing parent", async () => {
-    const rebaseAddParentItem = graphFrame.locator('[data-action="rebaseAddParentWithDescendants"]');
+    // Adding B as a parent of C is a no-op, so the entry should be hidden.
     await expect(rebaseAddParentItem).toBeHidden();
-  });
 
-  // C only has a single parent, so removing one would leave it with none;
-  // the entry must be hidden.
-  await test.step("remove parent is hidden when dropping onto the only parent", async () => {
-    const rebaseRemoveParentItem = graphFrame.locator('[data-action="rebaseRemoveParentWithDescendants"]');
+    // C only has a single parent, so removing one would leave it with none;
+    // the entry must be hidden.
     await expect(rebaseRemoveParentItem).toBeHidden();
   });
 });
