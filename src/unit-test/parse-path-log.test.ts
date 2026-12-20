@@ -10,7 +10,7 @@ const baseEntry = {
   divergent: false,
   commit_id: "4cfaa19f6d0b9e1b8a6cb1d0e7a8e0a9f3b3c1d0",
   description: "first line\n\nbody",
-  author: { name: "Test User", email: "test@example.com" },
+  author: { name: "Test User", email: "test@example.com", timestamp: "2026-12-20 18:10:47" },
   authored_date: "2026-12-20T10:10:47Z",
   current_working_copy: false,
   immutable: false,
@@ -37,6 +37,7 @@ describe("parsePathLog Test Suite", () => {
     assert.equal(entries.length, 2);
     assert.equal(entries[0].description, "first line\n\nbody");
     assert.equal(entries[0].author.name, "Test User");
+    assert.equal(entries[0].author.timestamp, "2026-12-20 18:10:47");
     assert.equal(entries[0].authoredDate, "2026-12-20T10:10:47Z");
     assert.equal(Date.parse(entries[0].authoredDate), Date.UTC(2026, 11, 20, 10, 10, 47));
     assert.deepEqual(entries[0].bookmarks, ["main"]);

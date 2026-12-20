@@ -284,6 +284,10 @@ describe("TemplateBuilder Test Suite", () => {
       PATH_LOG_TEMPLATE.includes('author.timestamp().utc().format("%FT%H:%M:%SZ")'),
       "the author date is a parseable UTC timestamp",
     );
+    assert.ok(
+      PATH_LOG_TEMPLATE.includes('author.timestamp().local().format("%Y-%m-%d %H:%M:%S")'),
+      "the author timestamp is formatted by jj for display",
+    );
     assert.ok(!PATH_LOG_TEMPLATE.includes("diff_files"), "no diff data unless a file is logged");
   });
 

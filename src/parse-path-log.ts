@@ -20,7 +20,7 @@ export interface PathLogEntry {
   changeId: ChangeId;
   commitId: string;
   description: string;
-  author: { name: string; email: string };
+  author: { name: string; email: string; timestamp: string };
   /** Author timestamp as an ISO 8601 string in UTC. */
   authoredDate: string;
   currentWorkingCopy: boolean;
@@ -41,7 +41,7 @@ interface PathLogJsonEntry {
   divergent: boolean;
   commit_id: string;
   description: string;
-  author: { name: string; email: string };
+  author: { name: string; email: string; timestamp: string };
   authored_date: string;
   current_working_copy: boolean;
   immutable: boolean;

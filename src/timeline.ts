@@ -146,7 +146,7 @@ function appendPlainText(markdown: vscode.MarkdownString, text: string): void {
 function buildTooltip(entry: PathLogEntry, label: string, rev: string): vscode.MarkdownString {
   const markdown = new vscode.MarkdownString();
   const details = [`${rev} • ${entry.author.name} <${entry.author.email}>`];
-  details.push(new Date(entry.authoredDate).toLocaleString());
+  details.push(entry.author.timestamp);
   const refs = [
     entry.bookmarks.length > 0 ? `Bookmarks: ${entry.bookmarks.join(", ")}` : undefined,
     entry.tags.length > 0 ? `Tags: ${entry.tags.join(", ")}` : undefined,

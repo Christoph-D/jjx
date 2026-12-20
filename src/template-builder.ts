@@ -324,7 +324,8 @@ const DIFF_FILES_FIELD: TemplateFields = {
 
 /**
  * The commit fields the Timeline view lists (see `JJRepository.logPaths`): identity, author,
- * description, and local refs, with the author date as a parseable UTC timestamp.
+ * description, and local refs, with the author date as a parseable UTC timestamp and a
+ * jj-formatted local timestamp for display.
  */
 const PATH_LOG_FIELDS: TemplateFields = {
   change_id: { type: "string", expr: "change_id" },
@@ -340,6 +341,10 @@ const PATH_LOG_FIELDS: TemplateFields = {
     contents: {
       name: { type: "string", expr: "author.name()" },
       email: { type: "string", expr: "author.email()" },
+      timestamp: {
+        type: "string",
+        expr: 'author.timestamp().local().format("%Y-%m-%d %H:%M:%S")',
+      },
     },
   },
   authored_date: {
