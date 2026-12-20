@@ -187,6 +187,7 @@ export const test = base.extend<TestFixtures, WorkerFixtures>({
         "jjx.showTooltips": false, // tooltips interfere with mouse positioning
         "jjx.pollIntervalSeconds": 5,
         "window.dialogStyle": "custom",
+        "window.menuStyle": "custom",
         "window.autoDetectColorScheme": false,
         ...customSettings,
       }),
