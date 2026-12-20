@@ -1,5 +1,7 @@
 import { test, expect, mod, newTestRepo, type TestRepo } from "./base-test";
 import type { Locator, Page } from "@playwright/test";
+import fs from "fs";
+import os from "os";
 import path from "path";
 
 /**
@@ -429,3 +431,84 @@ test.describe("with more entries than the Timeline view has room for", () => {
     expect(await entryInView(timeline, "commit 15")).toBe(true);
   });
 });
+
+/** Requests the timeline shown by the Timeline view anew, through the view's Refresh button. */
+async function refreshTimeline(workbox: Page): Promise<void> {
+  const actions = workbox.locator(".sidebar").getByRole("toolbar", { name: "Timeline actions" });
+  await actions.getByRole("button", { name: "Refresh" }).click();
+}
+
+// Two independent repositories in a multi-root workspace; the workspace timeline merges both.
+const multiRepoTest = test.extend<{ repoA: TestRepo; repoB: TestRepo }>({
+  repoA: [
+    // eslint-disable-next-line no-empty-pattern
+    async ({}, use) => {
+      const tempDir = await fs.promises.mkdtemp(path.join(os.tmpdir(), "jjx-timeline-a-"));
+      const repo = await newTestRepo(path.join(tempDir, "repo-alpha"));
+      await use(repo);
+      await fs.promises.rm(tempDir, { recursive: true, force: true });
+    },
+    { scope: "test" },
+  ],
+  repoB: [
+    // eslint-disable-next-line no-empty-pattern
+    async ({}, use) => {
+      const tempDir = await fs.promises.mkdtemp(path.join(os.tmpdir(), "jjx-timeline-b-"));
+      const repo = await newTestRepo(path.join(tempDir, "repo-beta"));
+      await use(repo);
+      await fs.promises.rm(tempDir, { recursive: true, force: true });
+    },
+    { scope: "test" },
+  ],
+  workspaceFolders: [
+    async ({ repoA, repoB }, use) => {
+      await use([repoA.repoPath, repoB.repoPath]);
+    },
+    { scope: "test" },
+  ],
+});
+
+/** What the extension's "Jujutsu X" output channel has written to disk so far. */
+async function extensionLog(userDataDir: string): Promise<string> {
+  const logsDir = path.join(userDataDir, "logs");
+  const files = await fs.promises.readdir(logsDir, { recursive: true }).catch((): string[] => []);
+  const channelLogs = files.filter((file) => file.endsWith("Jujutsu X.log"));
+  const contents = await Promise.all(channelLogs.map((file) => fs.promises.readFile(path.join(logsDir, file), "utf8")));
+  return contents.join("\n");
+}
+
+multiRepoTest(
+  "keeps listing the other repositories when one of them fails to load",
+  async ({ workbox, scmView, userDataDir, repoA, repoB }) => {
+    await repoA.commitFile("alpha.txt", "alpha", "alpha commit one");
+    await repoB.commitFile("beta.txt", "beta", "beta commit one");
+    // The extension lists both repositories.
+    const scmRows = scmView.getByRole("treeitem");
+    await expect(scmRows.filter({ hasText: "alpha commit one" })).toBeVisible();
+    await expect(scmRows.filter({ hasText: "beta commit one" })).toBeVisible();
+
+    // An operation store of an unsupported type makes every jj command of the repository fail.
+    const opStoreType = path.join(repoB.repoPath, ".jj/repo/op_store/type");
+    const opStoreTypeContent = await fs.promises.readFile(opStoreType);
+    await fs.promises.writeFile(opStoreType, "broken");
+    // A change in the other repository drops whatever the workspace timeline cached before.
+    await repoA.commitFile("alpha.txt", "alpha two", "alpha commit two");
+
+    const timeline = await openTimelineView(workbox);
+    const rows = timeline.getByRole("treeitem");
+    await expect(rows.filter({ hasText: "alpha commit two" })).toBeVisible();
+    await expect(rows.filter({ hasText: "alpha commit one" })).toBeVisible();
+    await expect(rows.filter({ hasText: "beta commit one" })).toHaveCount(0);
+    // The failing repository is reported.
+    await expect
+      .poll(() => extensionLog(userDataDir))
+      .toMatch(
+        new RegExp(`Failed to load the Jujutsu timeline of .*${path.basename(repoB.repoPath)} in the workspace`),
+      );
+
+    // Once it loads again, the next request lists it, although no repository changed in between.
+    await fs.promises.writeFile(opStoreType, opStoreTypeContent);
+    await refreshTimeline(workbox);
+    await expect(rows.filter({ hasText: "beta commit one" })).toBeVisible();
+  },
+);

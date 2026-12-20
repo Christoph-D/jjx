@@ -218,7 +218,8 @@ class JJTimelineProvider implements vscode.TimelineProvider, vscode.WorkspaceTim
   /**
    * Resolves the operation to read each repository at. Automatic requests reuse the operation the
    * SCM view was last refreshed at; an explicit refresh snapshots the working copy first, like
-   * the graph view's refresh button.
+   * the graph view's refresh button. A repository whose operation cannot be resolved is reported
+   * as the timeline of `target(repo)` and left out, so the other repositories still load.
    *
    * The SCM view catches up with the snapshot of an explicit refresh only a moment later. Until
    * then, automatic requests keep the operation the refresh read at for repositories the SCM
@@ -228,6 +229,7 @@ class JJTimelineProvider implements vscode.TimelineProvider, vscode.WorkspaceTim
     repos: readonly RepoInfo[],
     triggerKind: vscode.TimelineTriggerKind,
     token: vscode.CancellationToken,
+    target: (repo: RepoInfo) => string,
     cached?: CacheEntry,
   ): Promise<Map<string, string>> {
     const ignoreWorkingCopy = triggerKind !== vscode.TimelineTriggerKind.Invoke;
@@ -238,11 +240,15 @@ class JJTimelineProvider implements vscode.TimelineProvider, vscode.WorkspaceTim
           operationIds.set(repo.repositoryRoot, cached.operationIds.get(repo.repositoryRoot) ?? repo.operationId);
           return;
         }
-        const operationId =
-          !ignoreWorkingCopy || repo.operationId === undefined
-            ? await repo.repository.getLatestOperationId({ ignoreWorkingCopy, token })
-            : repo.operationId;
-        operationIds.set(repo.repositoryRoot, operationId);
+        try {
+          const operationId =
+            !ignoreWorkingCopy || repo.operationId === undefined
+              ? await repo.repository.getLatestOperationId({ ignoreWorkingCopy, token })
+              : repo.operationId;
+          operationIds.set(repo.repositoryRoot, operationId);
+        } catch (error) {
+          this.reportError(error, token, target(repo));
+        }
       }),
     );
     return operationIds;
@@ -312,8 +318,14 @@ class JJTimelineProvider implements vscode.TimelineProvider, vscode.WorkspaceTim
     const cached = this.cache.get(key);
     const explicit = options.triggerKind === vscode.TimelineTriggerKind.Invoke;
     try {
-      const operationIds = await this.resolveOperationIds([repo], options.triggerKind, token, cached);
-      if (token.isCancellationRequested) {
+      const operationIds = await this.resolveOperationIds(
+        [repo],
+        options.triggerKind,
+        token,
+        () => uri.toString(),
+        cached,
+      );
+      if (token.isCancellationRequested || !operationIds.has(repo.repositoryRoot)) {
         return undefined;
       }
       let items = cached && this.isCurrent(cached, operationIds) ? cached.items : undefined;
@@ -351,21 +363,27 @@ class JJTimelineProvider implements vscode.TimelineProvider, vscode.WorkspaceTim
     }
     const cached = this.cache.get(WORKSPACE_CACHE_KEY);
     const explicit = options.triggerKind === vscode.TimelineTriggerKind.Invoke;
+    const target = (repo: RepoInfo): string => `${repo.repositoryRoot} in the workspace`;
     try {
-      const operationIds = await this.resolveOperationIds(repos, options.triggerKind, token, cached);
+      const operationIds = await this.resolveOperationIds(repos, options.triggerKind, token, target, cached);
       if (token.isCancellationRequested) {
         return undefined;
       }
       let items = cached && this.isCurrent(cached, operationIds) ? cached.items : undefined;
       if (!items) {
         // The workspace timeline lists what the graph view shows, merged across the repositories,
-        // minus the root commit.
+        // minus the root commit. A repository that fails to load is reported and left out; the
+        // others still show.
         const revset = `${getLogRevset()} & ~root()`;
-        const perRepo = await Promise.all(
-          repos.map((repo) =>
+        const resolved = repos.flatMap((repo) => {
+          const operationId = operationIds.get(repo.repositoryRoot);
+          return operationId === undefined ? [] : [{ repo, operationId }];
+        });
+        const perRepo = await Promise.allSettled(
+          resolved.map(({ repo, operationId }) =>
             repo.repository.logPaths(revset, {
               limit: this.logLimit(repo.repositoryRoot),
-              operationId: operationIds.get(repo.repositoryRoot),
+              operationId,
               token,
             }),
           ),
@@ -373,10 +391,21 @@ class JJTimelineProvider implements vscode.TimelineProvider, vscode.WorkspaceTim
         if (token.isCancellationRequested) {
           return undefined;
         }
+        // Only the repositories whose log loaded are covered by the cache, so a later request
+        // retries the failed ones instead of finding the entry current.
+        const loadedOperationIds = new Map<string, string>();
         items = perRepo
-          .flatMap((entries, index) => this.createItems(entries, "workspace", repos[index].repository, undefined))
+          .flatMap((result, index) => {
+            const { repo, operationId } = resolved[index];
+            if (result.status === "rejected") {
+              this.reportError(result.reason, token, target(repo));
+              return [];
+            }
+            loadedOperationIds.set(repo.repositoryRoot, operationId);
+            return this.createItems(result.value, "workspace", repo.repository, undefined);
+          })
           .sort((a, b) => b.timestamp - a.timestamp);
-        this.remember(WORKSPACE_CACHE_KEY, { operationIds, items, explicit });
+        this.remember(WORKSPACE_CACHE_KEY, { operationIds: loadedOperationIds, items, explicit });
       }
       return paginate(items, options);
     } catch (error) {
