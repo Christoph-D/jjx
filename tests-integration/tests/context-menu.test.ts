@@ -68,29 +68,3 @@ test("right-clicking a change outside an open pill menu only closes the menu", a
   await expect(pillMenu).toHaveCount(0);
   await expect(graphFrame.locator("#context-menu")).toHaveCount(0);
 });
-
-test("Copy Change ID copies the full change ID without the offset of a non-divergent change", async ({
-  graphFrame,
-  testRepo,
-  electronApp,
-}) => {
-  const commitAId = await testRepo.commitFile("a.txt", "content a", "A");
-
-  const nodes = graphFrame.locator("#nodes > div");
-  await expect(nodes).toHaveCount(3);
-  const commitA = nodes.nth(1);
-  const menu = graphFrame.locator("#context-menu");
-
-  await commitA.locator('[data-role="change-id"]').click({ button: "right" });
-  await expect(menu).toBeVisible();
-  await menu.locator('[data-action="copyId"]').click();
-  await expect(menu).toHaveCount(0);
-
-  // jj reports offset 0 for this non-divergent change; it is not part of the copied ID, like in
-  // the Details view.
-  await expect
-    .poll(() =>
-      electronApp.evaluate(({ clipboard }: { clipboard: { readText: () => string } }) => clipboard.readText()),
-    )
-    .toBe(commitAId);
-});

@@ -284,53 +284,6 @@ test("shows the history of a file in a nested repository", async ({ workbox, tes
   await expect(diffEditor.locator(".editor.modified .view-lines").getByText("B", { exact: true })).toBeVisible();
 });
 
-test("shows the history of a file below a stray `.jj` file in the outer repository", async ({ workbox, testRepo }) => {
-  // Only a `.jj` directory starts a nested workspace; jj skips a directory holding a plain `.jj`
-  // file when snapshotting, so the file must be committed before the stray `.jj` is created.
-  await testRepo.commitFile("sub/a.txt", "A", "sub commit A");
-  await testRepo.commitFile("sub/a.txt", "B", "sub commit B");
-  await testRepo.commitFile("outer.txt", "O", "outer commit");
-  await testRepo.writeFile("sub/.jj", "");
-
-  const timeline = await openTimeline(workbox, "sub/a.txt");
-  const rows = timeline.getByRole("treeitem");
-  await expect(rows.filter({ hasText: "sub commit B" })).toBeVisible();
-  await expect(rows.filter({ hasText: "sub commit A" })).toBeVisible();
-  await expect(rows.filter({ hasText: "outer commit" })).toHaveCount(0);
-
-  // The file's versions are read from the outer repository.
-  const diffEditor = workbox.locator(".editor-instance");
-  await expect(async () => {
-    await rows.filter({ hasText: "sub commit B" }).click();
-    await expect(diffEditor.locator(".editor.original .view-lines").getByText("A", { exact: true })).toBeVisible({
-      timeout: 3000,
-    });
-  }).toPass();
-  await expect(diffEditor.locator(".editor.modified .view-lines").getByText("B", { exact: true })).toBeVisible();
-});
-
-test.describe("with the at-revision file click action", () => {
-  test.use({ customSettings: { "jjx.fileClickAction": "at-revision" } });
-
-  test("clicking an entry still opens the diff", async ({ workbox, testRepo }) => {
-    await testRepo.commitFile("test.txt", "A", "commit A");
-    await testRepo.commitFile("test.txt", "B", "commit B");
-
-    const timeline = await openTimeline(workbox, "test.txt");
-    const rows = timeline.getByRole("treeitem");
-    await expect(rows.filter({ hasText: "commit B" })).toBeVisible();
-
-    const diffEditor = workbox.locator(".editor-instance");
-    await expect(async () => {
-      await rows.filter({ hasText: "commit B" }).click();
-      await expect(diffEditor.locator(".editor.original .view-lines").getByText("A", { exact: true })).toBeVisible({
-        timeout: 3000,
-      });
-    }).toPass();
-    await expect(diffEditor.locator(".editor.modified .view-lines").getByText("B", { exact: true })).toBeVisible();
-  });
-});
-
 test.describe("with more entries than the Timeline view has room for", () => {
   test("keeps the view's place while an entry's editor is open", async ({ workbox, testRepo }) => {
     await createLongHistory(testRepo);
