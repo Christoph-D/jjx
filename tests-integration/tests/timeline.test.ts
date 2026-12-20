@@ -62,8 +62,8 @@ async function openContextMenu(workbox: Page, row: Locator): Promise<void> {
   }).toPass();
 }
 
-test("shows the history of a file in the Timeline view", async ({ workbox, testRepo }) => {
-  await testRepo.commitFile("test.txt", "A", "commit A");
+test("shows the history of a file in the Timeline view", async ({ workbox, testRepo, electronApp }) => {
+  const commitAId = await testRepo.commitFile("test.txt", "A", "commit A");
   await testRepo.commitFile("test.txt", "B", "commit B");
   await testRepo.writeFile("test.txt", "C");
 
@@ -102,7 +102,17 @@ test("shows the history of a file in the Timeline view", async ({ workbox, testR
   await openContextMenu(workbox, row("commit A"));
   await expect(workbox.getByRole("menuitem", { name: "Open File in Working Copy", exact: true })).toBeVisible();
   await expect(workbox.getByRole("menuitem", { name: "View as Diff", exact: true })).toBeVisible();
-  await expect(workbox.getByRole("menuitem", { name: "Copy Change ID", exact: true })).toBeVisible();
+
+  // "Copy Change ID" copies the full ID without the offset jj reports for this non-divergent
+  // change, like the graph view and the Details view do.
+  await pickMenuItem(workbox, "Copy Change ID");
+  await expect
+    .poll(() =>
+      electronApp.evaluate(({ clipboard }: { clipboard: { readText: () => string } }) => clipboard.readText()),
+    )
+    .toBe(commitAId);
+
+  await openContextMenu(workbox, row("commit A"));
   await pickMenuItem(workbox, "Open File");
   await expect(workbox.locator(".tab.active")).toHaveText(/test\.txt \(\w+\)/);
   await expect(workbox.locator(".monaco-editor .view-lines").getByText("A", { exact: true })).toBeVisible();

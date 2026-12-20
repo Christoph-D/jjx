@@ -5,6 +5,7 @@ import type { ExtensionState } from "./extension-state";
 import { registerCommand } from "./commands";
 import { getLogRevset } from "./config";
 import { DEFAULT_LOG_LIMIT, TIMELINE_SCHEMES } from "./constants";
+import { formatFullChangeId } from "./graph-protocol";
 import { logger } from "./logger";
 import type { PathFileChange, PathLogEntry } from "./parse-path-log";
 import { CancelledError } from "./process";
@@ -494,7 +495,7 @@ function registerTimelineCommands(state: ExtensionState): void {
   );
 
   for (const [command, value] of [
-    ["jj.timelineCopyChangeId", (item: JJTimelineItem) => item.entry.changeId.changeId],
+    ["jj.timelineCopyChangeId", (item: JJTimelineItem) => formatFullChangeId(item.entry.changeId)],
     ["jj.timelineCopyCommitId", (item: JJTimelineItem) => item.entry.commitId],
   ] as const) {
     registerCommand(

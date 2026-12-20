@@ -1,6 +1,7 @@
 import { contextMenu, currentChanges, selectedNodes, postMessage } from "../signals";
 import { ImmutableIcon } from "./immutable-icon";
 import { Menu, MenuItem, MenuSeparator } from "./menu-container";
+import { formatFullChangeId } from "../../../graph-protocol";
 
 export function ContextMenu() {
   const state = contextMenu.value;
@@ -95,7 +96,7 @@ export function ContextMenu() {
       <MenuItem
         action="copyId"
         onClick={() => {
-          navigator.clipboard.writeText(change.id.changeId);
+          navigator.clipboard.writeText(formatFullChangeId(change.id));
           contextMenu.value = null;
         }}
       >

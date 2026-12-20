@@ -15,6 +15,7 @@ import {
   remapPathSpelling,
   shouldOpenWorkingCopyRightSide,
 } from "../utils";
+import { formatFullChangeId } from "../graph-protocol";
 import type { FullChangeId } from "../types";
 
 describe("filepathToFileset Test Suite", () => {
@@ -233,6 +234,30 @@ describe("Rev Label Test Suite", () => {
         changeOffset: "2",
       }),
       "xy12/2",
+    );
+  });
+
+  it("formats the full change ID without the offset jj reports for a non-divergent change", () => {
+    assert.equal(
+      formatFullChangeId({
+        changeId: "xy1234567890/0" as FullChangeId,
+        changeIdPrefix: "xy",
+        changeIdSuffix: "1234",
+        changeOffset: null,
+      }),
+      "xy1234567890",
+    );
+  });
+
+  it("formats the full change ID of a divergent change with its offset", () => {
+    assert.equal(
+      formatFullChangeId({
+        changeId: "xy1234567890/2" as FullChangeId,
+        changeIdPrefix: "xy",
+        changeIdSuffix: "1234",
+        changeOffset: "2",
+      }),
+      "xy1234567890/2",
     );
   });
 });

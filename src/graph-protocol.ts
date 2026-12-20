@@ -73,6 +73,16 @@ export function getUniqueId(node: ChangeNode): UniqueId {
   return createUniqueId(node.branchType === "~" ? node.fakeId : node.id.changeId);
 }
 
+/**
+ * The full change ID as shown to the user and copied to the clipboard. The stored full ID embeds
+ * the `/offset` suffix whenever jj reports one — even when it is not needed to disambiguate a
+ * non-divergent change — so drop it unless `changeOffset` marks the change as divergent. The
+ * stored full ID itself (with the offset) is still the form jj commands expect.
+ */
+export function formatFullChangeId(changeId: ChangeId): string {
+  return changeId.changeOffset ? changeId.changeId : changeId.changeId.split("/")[0];
+}
+
 export interface LaneNode {
   lane: number;
   changeId: FullChangeId;

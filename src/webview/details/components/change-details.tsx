@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "preact/hooks";
-import { fileContextMenu, formatFullChangeId, formatShortChangeId, idContextMenu, postMessage } from "../signals";
+import { fileContextMenu, formatShortChangeId, idContextMenu, postMessage } from "../signals";
 import { RefPill } from "./ref-pill";
+import { formatFullChangeId } from "../../../graph-protocol";
 import type {
   ChangeDetails,
   ChangedFileDelta,
