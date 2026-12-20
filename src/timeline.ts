@@ -4,7 +4,7 @@ import path from "path";
 import type { ExtensionState } from "./extension-state";
 import { registerCommand } from "./commands";
 import { getLogRevset } from "./config";
-import { DEFAULT_LOG_LIMIT } from "./constants";
+import { DEFAULT_LOG_LIMIT, TIMELINE_SCHEMES } from "./constants";
 import { logger } from "./logger";
 import type { PathFileChange, PathLogEntry } from "./parse-path-log";
 import { CancelledError } from "./process";
@@ -535,7 +535,7 @@ function registerTimelineCommands(state: ExtensionState): void {
 export function registerTimeline(state: ExtensionState): void {
   const provider = new JJTimelineProvider(state);
   state.context.subscriptions.push(
-    vscode.workspace.registerTimelineProvider(PROVIDER_ID, PROVIDER_LABEL, ["file", "jj"], provider),
+    vscode.workspace.registerTimelineProvider(PROVIDER_ID, PROVIDER_LABEL, [...TIMELINE_SCHEMES], provider),
     vscode.workspace.registerWorkspaceTimelineProvider(PROVIDER_ID, PROVIDER_LABEL, provider),
   );
   registerTimelineCommands(state);

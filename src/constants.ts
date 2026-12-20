@@ -55,3 +55,10 @@ export const DIVERGENCE_BACKOFF = {
 
 // Also update the default for jjx.logLimit in package.json when changing this value.
 export const DEFAULT_LOG_LIMIT = 500 as const;
+
+/**
+ * URI schemes the Timeline provider is registered for. VS Code only asks a provider for URIs of
+ * these schemes, matching against the scheme the workbench uses: in remote (vscode-server) windows
+ * that is `vscode-remote`, even though extensions receive the same URIs as `file` URIs.
+ */
+export const TIMELINE_SCHEMES: readonly string[] = ["file", "jj", "vscode-remote"];
