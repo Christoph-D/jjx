@@ -128,6 +128,21 @@ function describeFileChange(change: PathFileChange): string | undefined {
   }
 }
 
+function appendPlainText(markdown: vscode.MarkdownString, text: string): void {
+  const paragraphs = text.replace(/\r\n/g, "\n").split(/\n{2,}/);
+  paragraphs.forEach((paragraph, paragraphIndex) => {
+    if (paragraphIndex > 0) {
+      markdown.appendMarkdown("\n\n");
+    }
+    paragraph.split("\n").forEach((line, lineIndex) => {
+      if (lineIndex > 0) {
+        markdown.appendMarkdown("  \n");
+      }
+      markdown.appendText(line);
+    });
+  });
+}
+
 function buildTooltip(entry: PathLogEntry, label: string, rev: string): vscode.MarkdownString {
   const markdown = new vscode.MarkdownString();
   const details = [`${rev} • ${entry.author.name} <${entry.author.email}>`];
@@ -146,11 +161,11 @@ function buildTooltip(entry: PathLogEntry, label: string, rev: string): vscode.M
   markdown.appendMarkdown("**");
   markdown.appendText(label);
   markdown.appendMarkdown("**  \n");
-  markdown.appendText(details.join("\n"));
+  appendPlainText(markdown, details.join("\n"));
   const body = entry.description.split("\n").slice(1).join("\n").trim();
   if (body) {
     markdown.appendMarkdown("\n\n---\n\n");
-    markdown.appendText(body);
+    appendPlainText(markdown, body);
   }
   return markdown;
 }
