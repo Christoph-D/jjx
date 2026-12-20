@@ -24,8 +24,6 @@ import {
 
 type TimelineKind = "file" | "folder" | "workspace";
 
-type FileClickAction = "diff" | "at-revision" | "working-copy";
-
 const PROVIDER_ID = "jj";
 const PROVIDER_LABEL = "Jujutsu";
 // The values are matched by the `timeline/item/context` menus in package.json.
@@ -163,17 +161,6 @@ function paginate(items: readonly JJTimelineItem[], options: vscode.TimelineOpti
   };
 }
 
-function clickCommand(item: JJTimelineItem, action: FileClickAction): vscode.Command {
-  switch (action) {
-    case "at-revision":
-      return { title: "Open File", command: "jj.timelineOpenFile", arguments: [item] };
-    case "working-copy":
-      return { title: "Open File in Working Copy", command: "jj.timelineOpenFileInWorkingCopy", arguments: [item] };
-    default:
-      return { title: "View as Diff", command: "jj.timelineOpenDiff", arguments: [item] };
-  }
-}
-
 class JJTimelineProvider implements vscode.TimelineProvider, vscode.WorkspaceTimelineProvider {
   private readonly cache = new Map<string, CacheEntry>();
   private readonly _onDidChangeTimeline = new vscode.EventEmitter<vscode.Uri | vscode.Uri[] | undefined>();
@@ -188,7 +175,7 @@ class JJTimelineProvider implements vscode.TimelineProvider, vscode.WorkspaceTim
     state.workspaceSCM.onDidRepoUpdate(() => this.fireChanged(), undefined, disposables);
     vscode.workspace.onDidChangeConfiguration(
       (e) => {
-        if (e.affectsConfiguration("jjx.fileClickAction") || e.affectsConfiguration("jjx.logLimit")) {
+        if (e.affectsConfiguration("jjx.logLimit")) {
           this.fireChanged();
         }
       },
@@ -247,14 +234,6 @@ class JJTimelineProvider implements vscode.TimelineProvider, vscode.WorkspaceTim
     return (
       vscode.workspace.getConfiguration("jjx", toWorkspaceUri(repositoryRoot)).get<number>("logLimit") ??
       DEFAULT_LOG_LIMIT
-    );
-  }
-
-  private fileClickAction(repositoryRoot: RealPath): FileClickAction {
-    return (
-      vscode.workspace
-        .getConfiguration("jjx", toWorkspaceUri(repositoryRoot))
-        .get<FileClickAction>("fileClickAction") ?? "diff"
     );
   }
 
@@ -405,7 +384,9 @@ class JJTimelineProvider implements vscode.TimelineProvider, vscode.WorkspaceTim
     item.contextValue = CONTEXT_VALUE[kind];
     if (kind === "file" && filePath !== undefined) {
       item.resourceUri = fileUris(item, filePath).after;
-      item.command = clickCommand(item, this.fileClickAction(repositoryRoot));
+      // Opening an entry always shows the change's diff, regardless of jjx.fileClickAction; the
+      // other file actions are in the context menu.
+      item.command = { title: "View as Diff", command: "jj.timelineOpenDiff", arguments: [item] };
     } else {
       item.command = { title: "Show Details", command: "jj.timelineShowDetails", arguments: [item] };
     }

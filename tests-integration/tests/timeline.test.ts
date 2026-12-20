@@ -78,6 +78,14 @@ test("shows the history of a file in the Timeline view", async ({ workbox, testR
   await expect(rows.first()).toContainText("Working Copy");
   await expect(row("commit B")).toContainText("• Test User");
 
+  // Hovering an entry offers opening the file at that revision and showing the details; the diff
+  // is what a click does.
+  await row("commit B").hover();
+  await expect(row("commit B").locator(".action-label[aria-label='Open File']")).toBeVisible();
+  await expect(row("commit B").locator(".action-label[aria-label='Show Details of This Change']")).toBeVisible();
+  await expect(row("commit B").locator(".action-label[aria-label='View as Diff']")).toHaveCount(0);
+  await expect(row("commit B").locator(".action-label[aria-label='Open File in Working Copy']")).toHaveCount(0);
+
   // Clicking an entry shows the change's diff of the file. The view reloads when a working-copy
   // snapshot lands, which can swallow a click, so retry.
   const diffEditor = workbox.locator(".editor-instance");
@@ -177,4 +185,26 @@ test("shows the history of a file in a nested repository", async ({ workbox, tes
     });
   }).toPass();
   await expect(diffEditor.locator(".editor.modified .view-lines").getByText("B", { exact: true })).toBeVisible();
+});
+
+test.describe("with the at-revision file click action", () => {
+  test.use({ customSettings: { "jjx.fileClickAction": "at-revision" } });
+
+  test("clicking an entry still opens the diff", async ({ workbox, testRepo }) => {
+    await testRepo.commitFile("test.txt", "A", "commit A");
+    await testRepo.commitFile("test.txt", "B", "commit B");
+
+    const timeline = await openTimeline(workbox, "test.txt");
+    const rows = timeline.getByRole("treeitem");
+    await expect(rows.filter({ hasText: "commit B" })).toBeVisible();
+
+    const diffEditor = workbox.locator(".editor-instance");
+    await expect(async () => {
+      await rows.filter({ hasText: "commit B" }).click();
+      await expect(diffEditor.locator(".editor.original .view-lines").getByText("A", { exact: true })).toBeVisible({
+        timeout: 3000,
+      });
+    }).toPass();
+    await expect(diffEditor.locator(".editor.modified .view-lines").getByText("B", { exact: true })).toBeVisible();
+  });
 });

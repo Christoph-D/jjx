@@ -526,13 +526,13 @@
       ],
       "timeline/item/context": [
         {
-          "command": "jj.timelineShowDetails",
-          "when": "timelineItem =~ /^jj:(file|folder|workspace)$/ && !listMultiSelection",
+          "command": "jj.timelineOpenFile",
+          "when": "timelineItem == jj:file && !listMultiSelection",
           "group": "inline@1"
         },
         {
-          "command": "jj.timelineOpenDiff",
-          "when": "timelineItem == jj:file && !listMultiSelection",
+          "command": "jj.timelineShowDetails",
+          "when": "timelineItem =~ /^jj:(file|folder|workspace)$/ && !listMultiSelection",
           "group": "inline@2"
         },
         {
@@ -994,7 +994,7 @@
             "Open the file at the clicked revision",
             "Open the file in the working copy"
           ],
-          "description": "Action when clicking a file in the change view or an entry of a file's timeline",
+          "description": "Action when clicking a file in the change view",
           "scope": "resource"
         },
         "jjx.elideImmutableCommits": {
