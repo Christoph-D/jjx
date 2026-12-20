@@ -15,6 +15,7 @@ const baseEntry = {
   current_working_copy: false,
   immutable: false,
   conflict: false,
+  merge: false,
   mine: true,
   local_bookmarks: ["main"],
   local_tags: ["v1"],
@@ -43,8 +44,14 @@ describe("parsePathLog Test Suite", () => {
     assert.deepEqual(entries[0].bookmarks, ["main"]);
     assert.deepEqual(entries[0].tags, ["v1"]);
     assert.equal(entries[0].mine, true);
+    assert.equal(entries[0].merge, false);
     assert.equal(entries[0].currentWorkingCopy, false);
     assert.equal(entries[0].fileChange, undefined);
+  });
+
+  it("reports whether the commit is a merge", () => {
+    const entries = parsePathLog(line({ merge: true }));
+    assert.equal(entries[0].merge, true);
   });
 
   it("pads change ID prefixes to the longest shortest prefix", () => {

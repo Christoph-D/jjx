@@ -26,6 +26,8 @@ export interface PathLogEntry {
   currentWorkingCopy: boolean;
   immutable: boolean;
   conflict: boolean;
+  /** Whether the commit is a merge, i.e. has more than one parent. */
+  merge: boolean;
   /** Whether the change was authored by the configured user. */
   mine: boolean;
   bookmarks: string[];
@@ -46,6 +48,7 @@ interface PathLogJsonEntry {
   current_working_copy: boolean;
   immutable: boolean;
   conflict: boolean;
+  merge: boolean;
   mine: boolean;
   local_bookmarks: string[];
   local_tags: string[];
@@ -107,6 +110,7 @@ export function parsePathLog(output: string, filePath?: string): PathLogEntry[] 
     currentWorkingCopy: entry.current_working_copy,
     immutable: entry.immutable,
     conflict: entry.conflict,
+    merge: entry.merge,
     mine: entry.mine,
     bookmarks: entry.local_bookmarks,
     tags: entry.local_tags,

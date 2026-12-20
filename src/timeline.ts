@@ -451,7 +451,7 @@ class JJTimelineProvider implements vscode.TimelineProvider, vscode.WorkspaceTim
     const label = itemLabel(entry);
     const item = new JJTimelineItem(label, timestamp, entry, repository, kind, filePath);
     item.id = entry.commitId;
-    item.iconPath = new vscode.ThemeIcon(entry.currentWorkingCopy ? "edit" : "git-commit");
+    item.iconPath = new vscode.ThemeIcon(entry.merge ? "git-merge" : entry.currentWorkingCopy ? "edit" : "git-commit");
     const rev = revLabel(item);
     const description = [rev];
     if (!entry.mine) {

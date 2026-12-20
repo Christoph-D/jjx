@@ -274,12 +274,17 @@ describe("TemplateBuilder Test Suite", () => {
       "current_working_copy",
       "immutable",
       "conflict",
+      "merge",
       "mine",
       "local_bookmarks",
       "local_tags",
     ]) {
       assert.ok(PATH_LOG_TEMPLATE.includes(`\\"${key}\\": `), `JSON key '${key}' is emitted`);
     }
+    assert.ok(
+      PATH_LOG_TEMPLATE.includes('if(self.parents().len() > 1, "true", "false")'),
+      "the merge flag comes from the parent count",
+    );
     assert.ok(
       PATH_LOG_TEMPLATE.includes('author.timestamp().utc().format("%FT%H:%M:%SZ")'),
       "the author date is a parseable UTC timestamp",

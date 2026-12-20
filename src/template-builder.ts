@@ -359,6 +359,7 @@ const PATH_LOG_FIELDS: TemplateFields = {
   immutable: { type: "boolean", expr: "self.immutable()" },
   conflict: { type: "boolean", expr: "self.conflict()" },
   mine: { type: "boolean", expr: "self.mine()" },
+  merge: { type: "boolean", expr: "self.parents().len() > 1" },
   local_bookmarks: {
     type: "string_array",
     expr: "self.local_bookmarks()",
