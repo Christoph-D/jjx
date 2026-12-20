@@ -13,23 +13,28 @@ test("push to selected remote via flag picker", async ({ graphFrame, scmView, te
   const graphPaneHeader = scmView.locator(".pane-header", { hasText: "JJ Graph" }).first();
 
   const clickSubmenuItem = async (text: string) => {
+    const contextView = workbox.locator(".context-view");
     await expect(async () => {
+      if (await contextView.isVisible()) {
+        await workbox.keyboard.press("Escape");
+        await expect(contextView).toBeHidden();
+      }
       await graphPaneHeader.getByRole("button", { name: /Fetch & Push\.\.\./ }).click();
-      const contextView = workbox.locator(".context-view");
-      await expect(contextView).toBeVisible({ timeout: 3000 });
+      await expect(contextView).toBeVisible();
       const item = workbox
         .getByRole("menuitem", {
           name: new RegExp(`^${text.replace(/\./g, "\\.")}$`),
         })
         .first();
-      await expect(item).toBeVisible({ timeout: 3000 });
+      await expect(item).toBeVisible();
       // We can't use click() because VS Code inserts a deliberate 100ms delay before
       // registering click handlers on the submenu items.
       // There is no change in the DOM to wait for, so we have to use the keyboard to bypass
       // the click handler. Retrying the full interaction handles the case where polling or
       // file watchers cause the context menu to re-render and detach menu items.
-      await item.hover({ timeout: 3000 });
+      await item.hover();
       await workbox.keyboard.press("Enter");
+      await expect(contextView).toBeHidden();
     }).toPass();
   };
 

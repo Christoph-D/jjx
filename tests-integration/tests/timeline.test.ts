@@ -58,6 +58,16 @@ const timelineHeader = (workbox: Page): Locator =>
 const timelineRefresh = (workbox: Page): Locator =>
   timelineHeader(workbox).locator(".action-label[aria-label='Refresh']");
 
+/**
+ * Closes the active editor tab through its close button. Ctrl+W does not reach the workbench while
+ * focus is inside a webview such as the Details view.
+ */
+async function closeActiveTab(workbox: Page): Promise<void> {
+  const activeTab = workbox.locator(".tab.active");
+  const closeButton = activeTab.getByRole("button", { name: /^Close/ }).or(activeTab.locator(".tab-close"));
+  await closeButton.click();
+}
+
 /** The view's scroll position; rows scrolled out of view may still be rendered, so it is the reliable measure. */
 const scrollOffset = (timeline: Locator): Promise<number> =>
   timeline.evaluate((el) => -parseFloat((el.querySelector(".monaco-list-rows") as HTMLElement).style.top ?? "0"));
@@ -165,7 +175,7 @@ test("shows the history of a file and updates it when the repository changes", a
     });
   }).toPass();
   await expect(diffEditor.locator(".editor.modified .view-lines").getByText("B", { exact: true })).toBeVisible();
-  await workbox.keyboard.press(`${mod}+w`);
+  await closeActiveTab(workbox);
 
   // The context menu offers the file actions.
   await openContextMenu(workbox, row("commit A"));
@@ -313,7 +323,7 @@ test.describe("with more entries than the Timeline view has room for", () => {
     expect(await entryInView(timeline, "commit 15")).toBe(true);
 
     // The view follows the active editor again once the diff is closed, still where it was.
-    await workbox.keyboard.press(`${mod}+w`);
+    await closeActiveTab(workbox);
     await expect(timelineHeader(workbox)).toHaveText(/test\.txt$/);
     expect(await scrollOffset(timeline)).toBe(offset);
     expect(await entryInView(timeline, "commit 15")).toBe(true);
@@ -325,7 +335,7 @@ test.describe("with more entries than the Timeline view has room for", () => {
     await expect(timelineHeader(workbox)).toHaveText(/test\.txt \(pinned\)$/);
     expect(await scrollOffset(timeline)).toBe(offset);
     expect(await entryInView(timeline, "commit 15")).toBe(true);
-    await workbox.keyboard.press(`${mod}+w`);
+    await closeActiveTab(workbox);
     await expect(timelineHeader(workbox)).toHaveText(/test\.txt$/);
 
     // So does the change's details.
@@ -335,7 +345,7 @@ test.describe("with more entries than the Timeline view has room for", () => {
     await expect(timelineHeader(workbox)).toHaveText(/test\.txt \(pinned\)$/);
     expect(await scrollOffset(timeline)).toBe(offset);
     expect(await entryInView(timeline, "commit 15")).toBe(true);
-    await workbox.keyboard.press(`${mod}+w`);
+    await closeActiveTab(workbox);
     await expect(timelineHeader(workbox)).toHaveText(/test\.txt$/);
 
     // Another file opened: the view follows it again.
@@ -372,7 +382,7 @@ test.describe("with more entries than the Timeline view has room for", () => {
     expect(await entryInView(timeline, "commit 15")).toBe(true);
 
     // Closing the diff leaves the view pinned to the file.
-    await workbox.keyboard.press(`${mod}+w`);
+    await closeActiveTab(workbox);
     await expect(workbox.locator(".tab.active")).toContainText("other.txt");
     await expect(timelineHeader(workbox)).toHaveText(/test\.txt \(pinned\)$/);
     expect(await scrollOffset(timeline)).toBe(pinnedOffset);
