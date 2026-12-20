@@ -11,6 +11,8 @@ import { logger } from "./logger";
 import type { JJRepository } from "./repository";
 import { joinRepositoryPath, repositoryRelativePath, toWorkspaceUri } from "./workspace-paths";
 
+export const DETAILS_VIEW_TYPE = "jjDetailsView";
+
 /**
  * One open Details webview panel: the VS Code panel plus the state needed to keep its webview
  * in sync. `pinnedCommitId` pins the panel to one change (see {@link DetailsWebview.showChange});
@@ -122,7 +124,7 @@ export class DetailsWebview implements vscode.Disposable {
     onDispose: (detailsPanel: DetailsPanel) => void,
     repository?: JJRepository,
   ): DetailsPanel {
-    const panel = vscode.window.createWebviewPanel("jjDetailsView", title, vscode.ViewColumn.Active, {
+    const panel = vscode.window.createWebviewPanel(DETAILS_VIEW_TYPE, title, vscode.ViewColumn.Active, {
       enableScripts: true,
       localResourceRoots: [this.extensionUri],
       retainContextWhenHidden: true,

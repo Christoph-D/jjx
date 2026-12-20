@@ -1,4 +1,4 @@
-import { test, expect, mod, newTestRepo } from "./base-test";
+import { test, expect, mod, newTestRepo, type TestRepo } from "./base-test";
 import type { Locator, Page } from "@playwright/test";
 import path from "path";
 
@@ -46,6 +46,58 @@ async function pickMenuItem(workbox: Page, name: string | RegExp): Promise<void>
   await expect(item).toBeVisible();
   await item.hover();
   await workbox.keyboard.press("Enter");
+}
+
+/** The view's header; its description carries "(pinned)" while the view does not follow the active editor. */
+const timelineHeader = (workbox: Page): Locator =>
+  workbox.locator(".sidebar").getByRole("button", { name: /^Timeline/ });
+
+/** The view's scroll position; rows scrolled out of view may still be rendered, so it is the reliable measure. */
+const scrollOffset = (timeline: Locator): Promise<number> =>
+  timeline.evaluate((el) => -parseFloat((el.querySelector(".monaco-list-rows") as HTMLElement).style.top ?? "0"));
+
+/** Whether the entry with the text `label` lies within the view's viewport. */
+function entryInView(timeline: Locator, label: string): Promise<boolean> {
+  return timeline.evaluate((el, label) => {
+    const entry = Array.from(el.querySelectorAll<HTMLElement>('[role="treeitem"]')).find((e) =>
+      e.textContent?.includes(label),
+    );
+    if (!entry) {
+      return false;
+    }
+    const viewport = el.getBoundingClientRect();
+    const box = entry.getBoundingClientRect();
+    return box.top >= viewport.top - 1 && box.bottom <= viewport.bottom + 1;
+  }, label);
+}
+
+/** Scrolls the view down until the entry with the text `label` is in view. */
+async function scrollToEntry(workbox: Page, timeline: Locator, label: string): Promise<void> {
+  await timeline.hover();
+  for (let i = 0; i < 20 && !(await entryInView(timeline, label)); i++) {
+    await workbox.mouse.wheel(0, 40);
+    await workbox.waitForTimeout(200);
+  }
+  expect(await entryInView(timeline, label)).toBe(true);
+}
+
+/** Opens a file through Quick Open and waits for its editor to be the active one. */
+async function openFile(workbox: Page, fileName: string): Promise<void> {
+  await workbox.keyboard.press(`${mod}+P`);
+  const quickOpen = workbox.locator(".quick-input-widget");
+  await expect(quickOpen).toBeVisible();
+  await workbox.keyboard.type(fileName);
+  await expect(quickOpen.locator(".monaco-list-row").first()).toContainText(fileName);
+  await workbox.keyboard.press("Enter");
+  await expect(workbox.locator(".tab.active")).toContainText(fileName);
+}
+
+/** Commits the file 20 times, more entries than the view has room for, plus a second file. */
+async function createLongHistory(testRepo: TestRepo): Promise<void> {
+  for (let i = 1; i <= 20; i++) {
+    await testRepo.commitFile("test.txt", `line ${i}\n`, `commit ${i}`);
+  }
+  await testRepo.commitFile("other.txt", "other\n", "other commit");
 }
 
 /**
@@ -216,5 +268,106 @@ test.describe("with the at-revision file click action", () => {
       });
     }).toPass();
     await expect(diffEditor.locator(".editor.modified .view-lines").getByText("B", { exact: true })).toBeVisible();
+  });
+});
+
+test.describe("with more entries than the Timeline view has room for", () => {
+  test("keeps the view's place while an entry's editor is open", async ({ workbox, testRepo }) => {
+    await createLongHistory(testRepo);
+
+    const timeline = await openTimeline(workbox, "test.txt");
+    const rows = timeline.getByRole("treeitem");
+    const row = (label: string) => rows.filter({ hasText: label });
+    await expect(row("commit 20")).toBeVisible();
+    await scrollToEntry(workbox, timeline, "commit 15");
+    expect(await entryInView(timeline, "commit 20")).toBe(false);
+    const offset = await scrollOffset(timeline);
+
+    // Clicking an entry shows the change's diff without the view starting over. The view reloads when a working-copy
+    // snapshot lands, which can swallow a click, so retry.
+    const diffEditor = workbox.locator(".editor-instance");
+    await expect(async () => {
+      await row("commit 15").click();
+      await expect(
+        diffEditor.locator(".editor.original .view-lines").getByText("line 14", { exact: true }),
+      ).toBeVisible({
+        timeout: 3000,
+      });
+    }).toPass();
+    await expect(timelineHeader(workbox)).toHaveText(/test\.txt \(pinned\)$/);
+    expect(await scrollOffset(timeline)).toBe(offset);
+    expect(await entryInView(timeline, "commit 15")).toBe(true);
+
+    // The view follows the active editor again once the diff is closed, still where it was.
+    await workbox.keyboard.press(`${mod}+w`);
+    await expect(timelineHeader(workbox)).toHaveText(/test\.txt$/);
+    expect(await scrollOffset(timeline)).toBe(offset);
+    expect(await entryInView(timeline, "commit 15")).toBe(true);
+
+    // The file opened at a revision keeps the view's place as well.
+    await openContextMenu(workbox, row("commit 15"));
+    await pickMenuItem(workbox, "Open File");
+    await expect(workbox.locator(".tab.active")).toHaveText(/test\.txt \(\w+\)/);
+    await expect(timelineHeader(workbox)).toHaveText(/test\.txt \(pinned\)$/);
+    expect(await scrollOffset(timeline)).toBe(offset);
+    expect(await entryInView(timeline, "commit 15")).toBe(true);
+    await workbox.keyboard.press(`${mod}+w`);
+    await expect(timelineHeader(workbox)).toHaveText(/test\.txt$/);
+
+    // So does the change's details.
+    await openContextMenu(workbox, row("commit 15"));
+    await pickMenuItem(workbox, "Show Details of This Change");
+    await expect(workbox.locator(".tab.active")).toContainText("JJ Commit Details");
+    await expect(timelineHeader(workbox)).toHaveText(/test\.txt \(pinned\)$/);
+    expect(await scrollOffset(timeline)).toBe(offset);
+    expect(await entryInView(timeline, "commit 15")).toBe(true);
+    await workbox.keyboard.press(`${mod}+w`);
+    await expect(timelineHeader(workbox)).toHaveText(/test\.txt$/);
+
+    // Another file opened: the view follows it again.
+    await openFile(workbox, "other.txt");
+    await expect(timelineHeader(workbox)).toHaveText(/other\.txt$/);
+    await expect(row("other commit")).toBeVisible();
+  });
+
+  test("keeps the user's pin when an entry opens a diff", async ({ workbox, testRepo }) => {
+    await createLongHistory(testRepo);
+
+    // The Explorer's Open Timeline pins the view to the file, whatever the active editor is.
+    await openExplorer(workbox);
+    const explorer = workbox.getByRole("tree", { name: "Files Explorer" });
+    await expect(explorer).toBeVisible();
+    await explorer.getByRole("treeitem", { name: "test.txt" }).click({ button: "right" });
+    await pickMenuItem(workbox, "Open Timeline");
+
+    const timeline = await openTimelineView(workbox);
+    const rows = timeline.getByRole("treeitem");
+    await expect(rows.filter({ hasText: "commit 20" })).toBeVisible();
+    await expect(timelineHeader(workbox)).toHaveText(/test\.txt \(pinned\)$/);
+    await scrollToEntry(workbox, timeline, "commit 15");
+    const offset = await scrollOffset(timeline);
+
+    // Another file is the active editor when an entry is clicked.
+    await openFile(workbox, "other.txt");
+    await expect(timelineHeader(workbox)).toHaveText(/test\.txt \(pinned\)$/);
+
+    const diffEditor = workbox.locator(".editor-instance");
+    await expect(async () => {
+      await rows.filter({ hasText: "commit 15" }).click();
+      await expect(
+        diffEditor.locator(".editor.original .view-lines").getByText("line 14", { exact: true }),
+      ).toBeVisible({
+        timeout: 3000,
+      });
+    }).toPass();
+    expect(await scrollOffset(timeline)).toBe(offset);
+    expect(await entryInView(timeline, "commit 15")).toBe(true);
+
+    // Closing the diff leaves the view pinned to the file.
+    await workbox.keyboard.press(`${mod}+w`);
+    await expect(workbox.locator(".tab.active")).toContainText("other.txt");
+    await expect(timelineHeader(workbox)).toHaveText(/test\.txt \(pinned\)$/);
+    expect(await scrollOffset(timeline)).toBe(offset);
+    expect(await entryInView(timeline, "commit 15")).toBe(true);
   });
 });
