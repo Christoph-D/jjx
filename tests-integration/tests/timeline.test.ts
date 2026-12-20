@@ -52,6 +52,10 @@ async function pickMenuItem(workbox: Page, name: string | RegExp): Promise<void>
 const timelineHeader = (workbox: Page): Locator =>
   workbox.locator(".sidebar").getByRole("button", { name: /^Timeline/ });
 
+/** The view's Refresh button, which shows on hover. */
+const timelineRefresh = (workbox: Page): Locator =>
+  timelineHeader(workbox).locator(".action-label[aria-label='Refresh']");
+
 /** The view's scroll position; rows scrolled out of view may still be rendered, so it is the reliable measure. */
 const scrollOffset = (timeline: Locator): Promise<number> =>
   timeline.evaluate((el) => -parseFloat((el.querySelector(".monaco-list-rows") as HTMLElement).style.top ?? "0"));
@@ -181,6 +185,36 @@ test("updates the Timeline view when the repository changes", async ({ workbox, 
   await testRepo.commitFile("test.txt", "B", "commit B");
 
   await expect(timeline.getByRole("treeitem").filter({ hasText: "commit B" })).toBeVisible();
+});
+
+test("keeps the refreshed history when the view follows the active editor again", async ({ workbox, testRepo }) => {
+  await testRepo.commitFile("test.txt", "A", "commit A");
+  await testRepo.commitFile("other.txt", "O", "other commit");
+
+  const timeline = await openTimeline(workbox, "test.txt");
+  const rows = timeline.getByRole("treeitem");
+  const row = (label: string) => rows.filter({ hasText: label });
+  const tab = (fileName: string) => workbox.locator(".tab").filter({ hasText: fileName });
+  await openFile(workbox, "other.txt");
+  await expect(row("other commit")).toBeVisible();
+  await tab("test.txt").click();
+  await expect(row("commit A")).toBeVisible();
+
+  // Refreshing snapshots the working copy. The Source Control view catches up with the new
+  // operation only a moment later.
+  await testRepo.writeFile("test.txt", "B");
+  await timelineHeader(workbox).hover();
+  await timelineRefresh(workbox).click();
+  await expect(row("Working Copy")).toBeVisible();
+
+  // Making another file the active editor and coming back re-requests the timeline automatically,
+  // which must still be the refreshed one rather than the state from before the snapshot.
+  await tab("other.txt").click();
+  await expect(row("other commit")).toBeVisible();
+  await tab("test.txt").click();
+  await expect(row("commit A")).toBeVisible();
+  expect(await row("Working Copy").count()).toBe(1);
+  await expect(row("Working Copy")).toBeVisible();
 });
 
 test("shows the history of a folder via the Explorer's Open Timeline", async ({ workbox, testRepo }) => {
