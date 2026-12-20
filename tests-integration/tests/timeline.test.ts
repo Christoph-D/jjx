@@ -120,14 +120,25 @@ async function openContextMenu(workbox: Page, row: Locator): Promise<void> {
   }).toPass();
 }
 
-test("shows the history of a file in the Timeline view", async ({ workbox, testRepo, electronApp }) => {
+test("shows the history of a file and updates it when the repository changes", async ({
+  workbox,
+  testRepo,
+  electronApp,
+}) => {
   const commitAId = await testRepo.commitFile("test.txt", "A", "commit A");
-  await testRepo.commitFile("test.txt", "B", "commit B");
-  await testRepo.writeFile("test.txt", "C");
 
   const timeline = await openTimeline(workbox, "test.txt");
   const rows = timeline.getByRole("treeitem");
   const row = (label: string) => rows.filter({ hasText: label });
+  await expect(row("commit A")).toBeVisible();
+
+  // A new commit shows up without reopening the view.
+  await testRepo.commitFile("test.txt", "B", "commit B");
+  await expect(row("commit B")).toBeVisible();
+
+  await testRepo.writeFile("test.txt", "C");
+  await timelineHeader(workbox).hover();
+  await timelineRefresh(workbox).click();
 
   await expect(row("Working Copy")).toBeVisible();
   await expect(row("commit B")).toBeVisible();
@@ -178,17 +189,6 @@ test("shows the history of a file in the Timeline view", async ({ workbox, testR
   await expect(row("commit B")).toBeVisible();
 });
 
-test("updates the Timeline view when the repository changes", async ({ workbox, testRepo }) => {
-  await testRepo.commitFile("test.txt", "A", "commit A");
-
-  const timeline = await openTimeline(workbox, "test.txt");
-  await expect(timeline.getByRole("treeitem").filter({ hasText: "commit A" })).toBeVisible();
-
-  await testRepo.commitFile("test.txt", "B", "commit B");
-
-  await expect(timeline.getByRole("treeitem").filter({ hasText: "commit B" })).toBeVisible();
-});
-
 test("keeps the refreshed history when the view follows the active editor again", async ({ workbox, testRepo }) => {
   await testRepo.commitFile("test.txt", "A", "commit A");
   await testRepo.commitFile("other.txt", "O", "other commit");
@@ -219,10 +219,29 @@ test("keeps the refreshed history when the view follows the active editor again"
   await expect(row("Working Copy")).toBeVisible();
 });
 
-test("shows the history of a folder via the Explorer's Open Timeline", async ({ workbox, testRepo }) => {
+test("shows folder and workspace histories in the Timeline view", async ({ workbox, testRepo }) => {
   await testRepo.commitFile("src/a.txt", "A", "commit A");
   await testRepo.commitFile("src/b.txt", "B", "commit B");
   await testRepo.commitFile("other.txt", "O", "commit other");
+
+  // Without an open editor, the Timeline view shows the workspace timeline.
+  const timeline = await openTimelineView(workbox);
+  const workspaceRows = timeline.getByRole("treeitem");
+  await expect(workspaceRows.filter({ hasText: "commit B" })).toBeVisible();
+  await expect(workspaceRows.filter({ hasText: "commit A" })).toBeVisible();
+  await expect(workspaceRows.filter({ hasText: "commit other" })).toBeVisible();
+  // The root commit has no history of its own.
+  await expect(workspaceRows.filter({ hasText: "(no description set)" })).toHaveCount(0);
+
+  // A workspace entry covers the whole change: it offers the change's details, not file actions,
+  // and clicking the row shows the details, so there is no quick action for them.
+  const rowA = workspaceRows.filter({ hasText: "commit A" });
+  await rowA.hover();
+  await expect(rowA.locator(".action-label[aria-label='Show Details of This Change']")).toHaveCount(0);
+  await openContextMenu(workbox, rowA);
+  await expect(workbox.getByRole("menuitem", { name: "Show Details of This Change", exact: true })).toBeVisible();
+  await expect(workbox.getByRole("menuitem", { name: "Open File", exact: true })).toHaveCount(0);
+  await workbox.keyboard.press("Escape");
 
   await openExplorer(workbox);
   const explorer = workbox.getByRole("tree", { name: "Files Explorer" });
@@ -230,36 +249,13 @@ test("shows the history of a folder via the Explorer's Open Timeline", async ({ 
   await explorer.getByRole("treeitem", { name: "src" }).click({ button: "right" });
   await pickMenuItem(workbox, "Open Timeline");
 
-  const timeline = await openTimelineView(workbox);
-  const rows = timeline.getByRole("treeitem");
-  await expect(rows.filter({ hasText: "commit B" })).toBeVisible();
-  await expect(rows.filter({ hasText: "commit A" })).toBeVisible();
-  await expect(rows.filter({ hasText: "commit other" })).toHaveCount(0);
+  const folderRows = (await openTimelineView(workbox)).getByRole("treeitem");
+  await expect(folderRows.filter({ hasText: "commit B" })).toBeVisible();
+  await expect(folderRows.filter({ hasText: "commit A" })).toBeVisible();
+  await expect(folderRows.filter({ hasText: "commit other" })).toHaveCount(0);
 
   // A folder entry changes several files: it offers the change's details instead of file actions.
-  await openContextMenu(workbox, rows.filter({ hasText: "commit B" }));
-  await expect(workbox.getByRole("menuitem", { name: "Show Details of This Change", exact: true })).toBeVisible();
-  await expect(workbox.getByRole("menuitem", { name: "Open File", exact: true })).toHaveCount(0);
-});
-
-test("shows the repository history in the workspace timeline", async ({ workbox, testRepo }) => {
-  await testRepo.commitFile("a.txt", "A", "commit A");
-  await testRepo.commitFile("b.txt", "B", "commit B");
-
-  // Without an open editor, the Timeline view shows the workspace timeline.
-  const timeline = await openTimelineView(workbox);
-  const rows = timeline.getByRole("treeitem");
-  await expect(rows.filter({ hasText: "commit B" })).toBeVisible();
-  await expect(rows.filter({ hasText: "commit A" })).toBeVisible();
-  // The root commit has no history of its own.
-  await expect(rows.filter({ hasText: "(no description set)" })).toHaveCount(0);
-
-  // A workspace entry covers the whole change: it offers the change's details, not file actions,
-  // and clicking the row shows the details, so there is no quick action for them.
-  const rowA = rows.filter({ hasText: "commit A" });
-  await rowA.hover();
-  await expect(rowA.locator(".action-label[aria-label='Show Details of This Change']")).toHaveCount(0);
-  await openContextMenu(workbox, rowA);
+  await openContextMenu(workbox, folderRows.filter({ hasText: "commit B" }));
   await expect(workbox.getByRole("menuitem", { name: "Show Details of This Change", exact: true })).toBeVisible();
   await expect(workbox.getByRole("menuitem", { name: "Open File", exact: true })).toHaveCount(0);
 });
@@ -345,10 +341,6 @@ test.describe("with more entries than the Timeline view has room for", () => {
     await openFile(workbox, "other.txt");
     await expect(timelineHeader(workbox)).toHaveText(/other\.txt$/);
     await expect(row("other commit")).toBeVisible();
-  });
-
-  test("keeps the user's pin when an entry opens a diff", async ({ workbox, testRepo }) => {
-    await createLongHistory(testRepo);
 
     // The Explorer's Open Timeline pins the view to the file, whatever the active editor is.
     await openExplorer(workbox);
@@ -357,34 +349,32 @@ test.describe("with more entries than the Timeline view has room for", () => {
     await explorer.getByRole("treeitem", { name: "test.txt" }).click({ button: "right" });
     await pickMenuItem(workbox, "Open Timeline");
 
-    const timeline = await openTimelineView(workbox);
-    const rows = timeline.getByRole("treeitem");
-    await expect(rows.filter({ hasText: "commit 20" })).toBeVisible();
+    await openTimelineView(workbox);
+    await expect(row("commit 20")).toBeVisible();
     await expect(timelineHeader(workbox)).toHaveText(/test\.txt \(pinned\)$/);
     await scrollToEntry(workbox, timeline, "commit 15");
-    const offset = await scrollOffset(timeline);
+    const pinnedOffset = await scrollOffset(timeline);
 
     // Another file is the active editor when an entry is clicked.
     await openFile(workbox, "other.txt");
     await expect(timelineHeader(workbox)).toHaveText(/test\.txt \(pinned\)$/);
 
-    const diffEditor = workbox.locator(".editor-instance");
     await expect(async () => {
-      await rows.filter({ hasText: "commit 15" }).click();
+      await row("commit 15").click();
       await expect(
         diffEditor.locator(".editor.original .view-lines").getByText("line 14", { exact: true }),
       ).toBeVisible({
         timeout: 3000,
       });
     }).toPass();
-    expect(await scrollOffset(timeline)).toBe(offset);
+    expect(await scrollOffset(timeline)).toBe(pinnedOffset);
     expect(await entryInView(timeline, "commit 15")).toBe(true);
 
     // Closing the diff leaves the view pinned to the file.
     await workbox.keyboard.press(`${mod}+w`);
     await expect(workbox.locator(".tab.active")).toContainText("other.txt");
     await expect(timelineHeader(workbox)).toHaveText(/test\.txt \(pinned\)$/);
-    expect(await scrollOffset(timeline)).toBe(offset);
+    expect(await scrollOffset(timeline)).toBe(pinnedOffset);
     expect(await entryInView(timeline, "commit 15")).toBe(true);
   });
 });
