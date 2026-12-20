@@ -436,13 +436,13 @@ export function provideOriginalResource(uri: vscode.Uri) {
 
 /**
  * The jj workspace root of `fsPath` (resolved spelling): the nearest of its ancestor directories,
- * at most `repositoryRoot`, that holds a `.jj` entry. jj discovers the workspace the same way, so
+ * at most `repositoryRoot`, that holds a `.jj` directory. jj discovers the workspace the same way, so
  * a nested jj repository or workspace below `repositoryRoot` is resolved to itself, not to the
  * outer repository. Returns `repositoryRoot` when no nested `.jj` is found.
  */
 function findWorkspaceRoot(repositoryRoot: RealPath, fsPath: RealPath): RealPath {
   for (let directory = fsPath; ; directory = asRealPath(path.dirname(directory))) {
-    if (fs.existsSync(path.join(directory, ".jj"))) {
+    if (fs.statSync(path.join(directory, ".jj"), { throwIfNoEntry: false })?.isDirectory()) {
       return directory;
     }
     if (pathEquals(directory, repositoryRoot) || path.dirname(directory) === directory) {
