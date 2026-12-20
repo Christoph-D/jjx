@@ -61,6 +61,7 @@ async function setupSiblings(testRepo: import("../test-repo").TestRepo) {
 }
 
 test("two selected changes show diff and interdiff sections", async ({ graphFrame, testRepo, workbox }) => {
+  test.slow();
   await setupSiblings(testRepo);
 
   const nodes = graphFrame.locator("#nodes > div");

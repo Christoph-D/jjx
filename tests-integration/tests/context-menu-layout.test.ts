@@ -16,6 +16,7 @@ test("context menu flows into columns when the graph view is shorter than the me
   workbox,
   testRepo,
 }) => {
+  test.slow();
   await testRepo.commitFile("a.txt", "content a", "A");
   const nodes = graphFrame.locator("#nodes > div");
   await expect(nodes).toHaveCount(3);

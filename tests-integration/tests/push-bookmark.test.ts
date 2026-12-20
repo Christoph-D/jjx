@@ -51,11 +51,10 @@ test("push bookmark to all and single remotes and untrack from another", async (
     await clickPillMenuItem(graphFrame, bookmarkPill, "Push to remote-a");
 
     await expect(async () => {
-      const showResult = await remoteARepo.jjCommand(["show", changeId]);
-      expect(showResult.exitCode).toBe(0);
+      await remoteARepo.jjCommand(["show", changeId]);
     }).toPass();
 
-    const showResultB = await remoteBRepo.jjCommand(["show", changeId]);
+    const showResultB = await remoteBRepo.tryJjCommand(["show", changeId]);
     expect(showResultB.exitCode).not.toBe(0);
 
     await expect(unsyncedPill).toBeVisible();
@@ -84,8 +83,7 @@ test("push bookmark to all and single remotes and untrack from another", async (
     await clickPillMenuItem(graphFrame, bookmarkPill, "Push to remote-a");
 
     await expect(async () => {
-      const showResult = await remoteARepo.jjCommand(["show", changeId]);
-      expect(showResult.exitCode).toBe(0);
+      await remoteARepo.jjCommand(["show", changeId]);
     }).toPass();
 
     await clickPillMenuItem(graphFrame, bookmarkPill, "Untrack from remote-b");

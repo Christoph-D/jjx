@@ -61,11 +61,10 @@ test("push tag to untracked and single remotes via context menu and to all remot
     await clickPillMenuItem(graphFrame, tagPill, "Push to remote-a");
 
     await expect(async () => {
-      const showResult = await remoteARepo.jjCommand(["show", changeId]);
-      expect(showResult.exitCode).toBe(0);
+      await remoteARepo.jjCommand(["show", changeId]);
     }).toPass();
 
-    const showResultB = await remoteBRepo.jjCommand(["show", changeId]);
+    const showResultB = await remoteBRepo.tryJjCommand(["show", changeId]);
     expect(showResultB.exitCode).not.toBe(0);
 
     await expect(unsyncedPill).toBeVisible();

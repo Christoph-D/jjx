@@ -88,8 +88,7 @@ test("push to selected remote via flag picker", async ({ graphFrame, scmView, te
   await workbox.keyboard.press("Enter");
 
   await expect(async () => {
-    const showResult = await originRepo.jjCommand(["show", changeId1]);
-    expect(showResult.exitCode).toBe(0);
+    await originRepo.jjCommand(["show", changeId1]);
   }).toPass();
 
   // === Part 2: Push the tracked bookmark with the default --tracked selection ===
@@ -102,8 +101,7 @@ test("push to selected remote via flag picker", async ({ graphFrame, scmView, te
   await workbox.keyboard.press("Enter");
 
   await expect(async () => {
-    const showResult = await originRepo.jjCommand(["show", changeId2]);
-    expect(showResult.exitCode).toBe(0);
+    await originRepo.jjCommand(["show", changeId2]);
   }).toPass();
 
   await expect(async () => {

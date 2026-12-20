@@ -2,6 +2,7 @@ import { test, expect, newTestRepo, clickPillMenuItem, runCommand } from "./base
 import path from "path";
 
 test("create, delete, and move bookmarks via the graph", async ({ graphFrame, testRepo, workbox }) => {
+  test.slow();
   await testRepo.commitFile("a.txt", "content a", "commit 1");
 
   const nodes = graphFrame.locator("#nodes > div");
@@ -101,7 +102,7 @@ test("conflicted bookmark shows both sides with conflicted class", async ({ grap
   await testRepo.jjCommand(["bookmark", "track", "test-bookmark", "--remote=origin"]);
   await testRepo.jjCommand(["git", "push"]);
 
-  await remoteRepo.jjCommand(["new", "test-bookmark"]);
+  await remoteRepo.tryJjCommand(["new", "test-bookmark"]);
   await remoteRepo.commitFile("b.txt", "content", "commit B");
   await remoteRepo.jjCommand(["bookmark", "set", "test-bookmark"]);
 

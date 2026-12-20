@@ -286,6 +286,7 @@ test("shows the history of a file in a nested repository", async ({ workbox, tes
 
 test.describe("with more entries than the Timeline view has room for", () => {
   test("keeps the view's place while an entry's editor is open", async ({ workbox, testRepo }) => {
+    test.slow();
     await createLongHistory(testRepo);
 
     const timeline = await openTimeline(workbox, "test.txt");

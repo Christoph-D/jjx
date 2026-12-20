@@ -1,6 +1,7 @@
 import { test, expect, waitForSCMView, runCommand } from "./base-test";
 
 test("shows diff when clicking modified files", async ({ graphFrame, testRepo, workbox }) => {
+  test.slow();
   await testRepo.writeFile("deleted-first.txt", "Deleted first");
   await testRepo.writeFile("deleted-second.txt", "Deleted second");
   await testRepo.writeFile("moved.txt", "Line 1\nLine 2\nLine 3\nLine 4\nLine 5\n");

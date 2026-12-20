@@ -1,6 +1,7 @@
 import { test, expect, handleEditor, waitForSCMView } from "./base-test";
 
 test("move single file and all working copy changes to parent", async ({ graphFrame, testRepo, workbox }) => {
+  test.slow();
   await testRepo.commitFile("a.txt", "original", "A");
 
   await testRepo.writeFile("a.txt", "modified");
@@ -62,6 +63,7 @@ test("move last single file changes from working copy to parent with squash mess
   testRepo,
   workbox,
 }) => {
+  test.slow();
   await testRepo.commitFile("a.txt", "original", "A");
 
   await testRepo.writeFile("a.txt", "modified");
@@ -95,6 +97,7 @@ test("move last single file changes from working copy to parent with squash mess
 });
 
 test("move single file and all parent changes to working copy", async ({ graphFrame, testRepo, workbox }) => {
+  test.slow();
   await testRepo.writeFile("a.txt", "content a");
   await testRepo.commitFile("b.txt", "content b", "A");
 

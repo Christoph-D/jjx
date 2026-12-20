@@ -8,6 +8,7 @@ test("details view shows the selected change and follows the graph selection", a
   workbox,
   electronApp,
 }) => {
+  test.slow();
   await testRepo.commitFile("a.txt", "content a", "commit A");
   await testRepo.commitFile("b.txt", "content b", "commit B");
 

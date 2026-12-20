@@ -17,10 +17,7 @@ test.describe("auto-update disabled", () => {
 
     const workspace2 = new TestRepo(workspace2Path);
     await workspace2.writeFile("new-file.txt", "hello from workspace2");
-    const result = await workspace2.jjCommand(["squash"]);
-    if (result.exitCode !== 0) {
-      throw new Error(`Failed to squash in workspace2:\n\n${result.stdout}\n\n${result.stderr}`);
-    }
+    await workspace2.jjCommand(["squash"]);
 
     const staleMessage = graphFrame.locator('#stale-state [data-role="message"]');
     await expect(staleMessage).toHaveText("Working Copy Is Stale");
@@ -42,10 +39,7 @@ test("stale workspace auto-updates if enabled", async ({ graphFrame, testRepo })
 
   const workspace2 = new TestRepo(workspace2Path);
   await workspace2.writeFile("new-file.txt", "hello from workspace2");
-  const result = await workspace2.jjCommand(["squash"]);
-  if (result.exitCode !== 0) {
-    throw new Error(`Failed to squash in workspace2:\n\n${result.stdout}\n\n${result.stderr}`);
-  }
+  await workspace2.jjCommand(["squash"]);
 
   // No "stale workspace" message should appear in the graph view.
   await expect(nodes).toHaveCount(4);
@@ -60,10 +54,7 @@ test("workspace pill context menu", async ({ graphFrame, testRepo, workbox, elec
     // A forgotten workspace leaves its (now stale) .jj directory behind, and
     // `jj workspace add` requires an empty destination.
     fs.rmSync(workspace2Path, { recursive: true, force: true });
-    const result = await testRepo.jjCommand(["workspace", "add", workspace2Path]);
-    if (result.exitCode !== 0) {
-      throw new Error(`Failed to add workspace2:\n\n${result.stdout}\n\n${result.stderr}`);
-    }
+    await testRepo.jjCommand(["workspace", "add", workspace2Path]);
   };
   await addWorkspace2();
 

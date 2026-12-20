@@ -12,9 +12,6 @@ async function latestOperations(testRepo: TestRepo): Promise<string[]> {
     "-T",
     'description.first_line() ++ "\\n"',
   ]);
-  if (result.exitCode !== 0) {
-    throw new Error(`Failed to read the operation log:\n\n${result.stdout}\n\n${result.stderr}`);
-  }
   return result.stdout.split("\n").filter((line) => line.trim());
 }
 

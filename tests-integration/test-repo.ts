@@ -10,6 +10,11 @@ export interface JJCommandResult {
   exitCode: number;
 }
 
+export interface JJCommandOutput {
+  stdout: string;
+  stderr: string;
+}
+
 export interface BookmarkInfo {
   name: string;
   description: string | null;
@@ -50,6 +55,9 @@ function isTransientLockError(stderr: string): boolean {
     /broken or inaccessible/i.test(stderr) ||
     /Failed to read working copy backend type/i.test(stderr) ||
     /system cannot find the file specified/i.test(stderr) ||
+    /cannot access the file/i.test(stderr) ||
+    /being used by another process/i.test(stderr) ||
+    /os error (2|5|32|33|1224)\b/i.test(stderr) ||
     (/working_copy/i.test(stderr) && /os error 2/i.test(stderr)) ||
     // On the Windows CI runner, jj invocations intermittently exit non-zero
     // with no output at all under heavy load.
@@ -71,10 +79,7 @@ export class TestRepo {
   }
 
   async commit(message: string): Promise<string> {
-    const result = await this.jjCommand(["commit", "-m", message]);
-    if (result.exitCode !== 0) {
-      throw new Error(`Commit failed: ${result.stderr}`);
-    }
+    await this.jjCommand(["commit", "-m", message]);
     const entries = await this.log("@-");
     return entries[0].change_id;
   }
@@ -173,18 +178,27 @@ export class TestRepo {
     return tags.find((t) => t.name === name);
   }
 
-  async createTag(name: string, revision: string = "@"): Promise<JJCommandResult> {
+  async createTag(name: string, revision: string = "@"): Promise<JJCommandOutput> {
     return this.jjCommand(["tag", "set", "-r", revision, name]);
   }
 
-  async jjCommand(args: string[]): Promise<JJCommandResult> {
+  async jjCommand(args: string[]): Promise<JJCommandOutput> {
+    const result = await this.runJjCommand(args, false);
+    return { stdout: result.stdout, stderr: result.stderr };
+  }
+
+  async tryJjCommand(args: string[]): Promise<JJCommandResult> {
+    return this.runJjCommand(args, true);
+  }
+
+  private async runJjCommand(args: string[], allowFailure: boolean): Promise<JJCommandResult> {
     let config: string[] = [];
     if (TestRepo.userName && TestRepo.userEmail) {
       config = ["--config", `user.name=${TestRepo.userName}`, "--config", `user.email=${TestRepo.userEmail}`];
     }
     const jjPath = this.jjPath;
     const fullArgs = config.concat(args);
-    const maxAttempts = 3;
+    const maxAttempts = 8;
     for (let attempt = 0; ; attempt++) {
       const raw = await new Promise<{
         stdout: string;
@@ -207,11 +221,20 @@ export class TestRepo {
         stderr: raw.stderr.length > 0 ? raw.stderr : raw.spawnError,
         exitCode: raw.exitCode,
       };
-      const transient = isTransientLockError(raw.stderr);
-      if (result.exitCode === 0 || attempt >= maxAttempts - 1 || !transient) {
+      if (result.exitCode !== 0 && allowFailure) {
         return result;
       }
-      await new Promise((resolve) => setTimeout(resolve, 500));
+      const transient = process.platform === "win32" || isTransientLockError(raw.stderr);
+      if (result.exitCode === 0 || attempt >= maxAttempts - 1 || !transient) {
+        if (result.exitCode !== 0) {
+          throw new Error(
+            `jj ${args.join(" ")} failed in ${this.repoPath} with exit code ${result.exitCode}:\n\n` +
+              `stdout:\n${result.stdout}\n\nstderr:\n${result.stderr}`,
+          );
+        }
+        return result;
+      }
+      await new Promise((resolve) => setTimeout(resolve, 250 * (attempt + 1)));
     }
   }
 }
@@ -260,7 +283,7 @@ export async function newTestRepo(repoPath: string, options: NewTestRepoOptions 
   const maxAttempts = 3;
   let lastResult: JJCommandResult | undefined;
   for (let attempt = 0; attempt < maxAttempts; attempt++) {
-    lastResult = await repo.jjCommand(initArgs);
+    lastResult = await repo.tryJjCommand(initArgs);
     let jjExists: boolean;
     try {
       await fs.access(path.join(repoPath, ".jj"));
