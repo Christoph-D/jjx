@@ -1,5 +1,25 @@
 # Change Log
 
+## 1.18.0
+
+### New Features
+
+- **Timeline view** - Show file, folder, and workspace history in VS Code's built-in Timeline view
+
+### Bug Fixes
+
+- **Push indicator** - The graph view clears the pushing state of a bookmark or tag as soon as the push finishes, not
+  after the following refresh, so the spinner and the cancel menu do not linger while the refresh is slow
+- **Graph highlighting** - Hovering an elided (`~`) commit now also highlights the connected rows and lines above it,
+  like regular commits
+- **Copy Change ID** - The graph view's "Copy Change ID" omits the `/offset` suffix for non-divergent changes, like the
+  Details view
+
+### Internal
+
+- Update the minimum required VS Code version to 1.145 and Node version to 24.15
+- Update dependencies
+
 ## 1.17.0
 
 ### New Features
