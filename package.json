@@ -351,12 +351,6 @@
         "icon": "$(eye)"
       },
       {
-        "command": "jj.timelineOpenFileInWorkingCopy",
-        "title": "Open File in Working Copy",
-        "category": "Jujutsu",
-        "icon": "$(go-to-file)"
-      },
-      {
         "command": "jj.timelineShowDetails",
         "title": "Show Details of This Change",
         "category": "Jujutsu",
@@ -544,11 +538,6 @@
           "command": "jj.timelineOpenFile",
           "when": "timelineItem == jj:file && !listMultiSelection",
           "group": "1_open@2"
-        },
-        {
-          "command": "jj.timelineOpenFileInWorkingCopy",
-          "when": "timelineItem == jj:file && !listMultiSelection",
-          "group": "1_open@3"
         },
         {
           "command": "jj.timelineShowDetails",
@@ -745,10 +734,6 @@
         },
         {
           "command": "jj.timelineOpenFile",
-          "when": "false"
-        },
-        {
-          "command": "jj.timelineOpenFileInWorkingCopy",
           "when": "false"
         },
         {

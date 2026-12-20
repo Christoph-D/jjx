@@ -152,7 +152,6 @@ test("shows the history of a file in the Timeline view", async ({ workbox, testR
 
   // The context menu offers the file actions.
   await openContextMenu(workbox, row("commit A"));
-  await expect(workbox.getByRole("menuitem", { name: "Open File in Working Copy", exact: true })).toBeVisible();
   await expect(workbox.getByRole("menuitem", { name: "View as Diff", exact: true })).toBeVisible();
 
   // "Copy Change ID" copies the full ID without the offset jj reports for this non-divergent

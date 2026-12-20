@@ -624,20 +624,6 @@ function registerTimelineCommands(state: ExtensionState): void {
 
   registerCommand(
     context,
-    "jj.timelineOpenFileInWorkingCopy",
-    async (arg: unknown) => {
-      const fileItem = fileItemOf(arg);
-      if (!fileItem) {
-        return;
-      }
-      const { item, filePath } = fileItem;
-      await vscode.commands.executeCommand("vscode.open", fileUris(item, filePath).live, {});
-    },
-    { errorPrefix: "Failed to open file" },
-  );
-
-  registerCommand(
-    context,
     "jj.timelineShowDetails",
     (arg: unknown) => {
       if (!(arg instanceof JJTimelineItem)) {
