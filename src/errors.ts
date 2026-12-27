@@ -28,6 +28,77 @@ export class DivergentOperationsError extends Error {
   }
 }
 
+export interface UnexpectedlyMovedRef {
+  ref: string;
+  reason?: string;
+}
+
+interface UnexpectedlyMovedRefsFailure {
+  error: string;
+  warning: string;
+  hint: string | undefined;
+  refs: UnexpectedlyMovedRef[];
+}
+
+/**
+ * A `jj git push` failed because references moved on the remote since the last fetch. The message lists the error,
+ * jj's hint and the moved references, in that order, one block per line.
+ */
+export class UnexpectedlyMovedRefsError extends Error {
+  readonly hint: string | undefined;
+  readonly refs: UnexpectedlyMovedRef[];
+
+  constructor({ error, warning, hint, refs }: UnexpectedlyMovedRefsFailure) {
+    const list = refs.map(({ ref, reason }) => `${ref}${reason === undefined ? "" : ` (reason: ${reason})`}`);
+    super(
+      [
+        `${error.replace(/[.!?]+$/, "")}.`,
+        hint === undefined ? undefined : `Hint: ${hint}`,
+        [warning, list.join(", ")].filter(Boolean).join(" "),
+      ]
+        .filter(Boolean)
+        .join("\n"),
+    );
+    this.name = "UnexpectedlyMovedRefsError";
+    this.hint = hint;
+    this.refs = refs;
+  }
+}
+
+const UNEXPECTEDLY_MOVED_REFS_HEADING = "Warning: The following references unexpectedly moved on the remote";
+const MOVED_REF_LINE_RE = /^\s+(\S+)(?:\s*\(reason:\s*(.*?)\s*\))?\s*$/;
+
+/**
+ * Detects the "references unexpectedly moved on the remote" failure `jj git push` reports when the remote was
+ * updated since the last fetch. Returns undefined unless stderr contains both that warning and an error line.
+ */
+function parseUnexpectedlyMovedRefs(stderr: string): UnexpectedlyMovedRefsFailure | undefined {
+  const lines = stderr.split("\n");
+  const headingIndex = lines.findIndex((line) => line.startsWith(UNEXPECTEDLY_MOVED_REFS_HEADING));
+  if (headingIndex === -1) {
+    return undefined;
+  }
+  const refs: UnexpectedlyMovedRef[] = [];
+  let index = headingIndex + 1;
+  for (; index < lines.length; index++) {
+    const match = lines[index].match(MOVED_REF_LINE_RE);
+    if (!match) {
+      break;
+    }
+    refs.push(match[2] === undefined ? { ref: match[1] } : { ref: match[1], reason: match[2] });
+  }
+  const hint = lines[index]?.match(/^Hint: (.*?)\s*$/)?.[1];
+  const error = lines
+    .slice(index)
+    .find((line) => line.startsWith("Error: "))
+    ?.slice("Error: ".length)
+    .trimEnd();
+  if (error === undefined) {
+    return undefined;
+  }
+  return { error, warning: lines[headingIndex].trimEnd(), hint, refs };
+}
+
 export function parseJJError(error: unknown): Error {
   if (error instanceof Error) {
     const match = error.message.match(/error:\s*([\s\S]+)$/i);
@@ -84,6 +155,10 @@ export function convertJJErrors(e: unknown): never {
     }
     if (text.includes("resolved to more than one operation")) {
       throw new DivergentOperationsError(e.message);
+    }
+    const movedRefs = parseUnexpectedlyMovedRefs(text);
+    if (movedRefs) {
+      throw new UnexpectedlyMovedRefsError(movedRefs);
     }
   }
   throw e;

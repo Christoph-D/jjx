@@ -1,7 +1,13 @@
 /* eslint-disable @typescript-eslint/no-floating-promises */
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
-import { convertJJErrors, DivergentOperationsError, StaleWorkingCopyError, extractJJWarning } from "../errors";
+import {
+  convertJJErrors,
+  DivergentOperationsError,
+  StaleWorkingCopyError,
+  UnexpectedlyMovedRefsError,
+  extractJJWarning,
+} from "../errors";
 
 function processError(stderr: string): Error & { stderr: string } {
   const err = new Error(`Command failed with exit code 1.\nstderr: ${stderr}`) as Error & { stderr: string };
@@ -25,6 +31,86 @@ describe("convertJJErrors Test Suite", () => {
 
   it("rethrows unknown errors unchanged", () => {
     const err = processError("Error: something unexpected");
+    assert.throws(
+      () => convertJJErrors(err),
+      (thrown: unknown) => thrown === err,
+    );
+  });
+});
+
+function convert(stderr: string): unknown {
+  try {
+    convertJJErrors(processError(stderr));
+  } catch (e) {
+    return e;
+  }
+  return undefined;
+}
+
+describe("convertJJErrors: unexpectedly moved remote refs Test Suite", () => {
+  const hint = "Try fetching from the remote, then make the bookmark point to where you want it to be, and push again.";
+  const heading = "Warning: The following references unexpectedly moved on the remote:";
+  const stderr =
+    "Changes to push to origin:\n" +
+    "  bookmark: bookmark-a [move sideways from aa0000000001 to bb0000000002]\n" +
+    `${heading}\n` +
+    "  refs/heads/bookmark-a (reason: stale info)\n" +
+    `Hint: ${hint}\n` +
+    "Error: Failed to push some bookmarks\n";
+
+  it("reports the error, then the hint, then the warning with the moved refs", () => {
+    const thrown = convert(stderr);
+    assert.ok(thrown instanceof UnexpectedlyMovedRefsError);
+    assert.equal(
+      thrown.message,
+      `Failed to push some bookmarks.\nHint: ${hint}\n${heading} refs/heads/bookmark-a (reason: stale info)`,
+    );
+    assert.equal(thrown.hint, hint);
+    assert.deepEqual(thrown.refs, [{ ref: "refs/heads/bookmark-a", reason: "stale info" }]);
+  });
+
+  it("lists every moved ref, with or without a reason", () => {
+    const thrown = convert(
+      stderr
+        .replace("  refs/heads/bookmark-a (reason: stale info)\n", "")
+        .replace(`${heading}\n`, `${heading}\n  refs/heads/bookmark-b (reason: stale info)\n  refs/heads/bookmark-a\n`),
+    );
+    assert.ok(thrown instanceof UnexpectedlyMovedRefsError);
+    assert.equal(
+      thrown.message,
+      `Failed to push some bookmarks.\nHint: ${hint}\n${heading} refs/heads/bookmark-b (reason: stale info), refs/heads/bookmark-a`,
+    );
+    assert.deepEqual(thrown.refs, [
+      { ref: "refs/heads/bookmark-b", reason: "stale info" },
+      { ref: "refs/heads/bookmark-a" },
+    ]);
+  });
+
+  it("omits the hint when jj printed none", () => {
+    const thrown = convert(stderr.replace(`Hint: ${hint}\n`, ""));
+    assert.ok(thrown instanceof UnexpectedlyMovedRefsError);
+    assert.equal(thrown.hint, undefined);
+    assert.equal(
+      thrown.message,
+      `Failed to push some bookmarks.\n${heading} refs/heads/bookmark-a (reason: stale info)`,
+    );
+  });
+
+  it("rethrows unchanged when there is no error line", () => {
+    const err = processError(stderr.replace("Error: Failed to push some bookmarks\n", ""));
+    assert.throws(
+      () => convertJJErrors(err),
+      (thrown: unknown) => thrown === err,
+    );
+  });
+
+  it("rethrows other push failures unchanged", () => {
+    const err = processError(
+      "Warning: The remote rejected the following updates:\n" +
+        "  refs/heads/bookmark-a (reason: non-fast-forward)\n" +
+        "Hint: Try checking if you have permission to push to all the bookmarks.\n" +
+        "Error: Failed to push some bookmarks\n",
+    );
     assert.throws(
       () => convertJJErrors(err),
       (thrown: unknown) => thrown === err,
