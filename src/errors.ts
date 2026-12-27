@@ -28,75 +28,83 @@ export class DivergentOperationsError extends Error {
   }
 }
 
-export interface UnexpectedlyMovedRef {
+export interface RejectedRef {
   ref: string;
   reason?: string;
 }
 
-interface UnexpectedlyMovedRefsFailure {
-  error: string;
+/** A warning `jj git push` printed about references it could not update, with the hint that followed it. */
+export interface RejectedRefs {
   warning: string;
   hint: string | undefined;
-  refs: UnexpectedlyMovedRef[];
+  refs: RejectedRef[];
 }
 
 /**
- * A `jj git push` failed because references moved on the remote since the last fetch. The message lists the error,
- * jj's hint and the moved references, in that order, one block per line.
+ * A `jj git push` failed because some references could not be updated on the remote, either because they moved
+ * since the last fetch or because the remote refused the update. The message lists the error, then each warning's
+ * hint followed by the warning and its references, one block per line.
  */
-export class UnexpectedlyMovedRefsError extends Error {
-  readonly hint: string | undefined;
-  readonly refs: UnexpectedlyMovedRef[];
+export class PushRejectedError extends Error {
+  readonly rejected: RejectedRefs[];
 
-  constructor({ error, warning, hint, refs }: UnexpectedlyMovedRefsFailure) {
-    const list = refs.map(({ ref, reason }) => `${ref}${reason === undefined ? "" : ` (reason: ${reason})`}`);
+  constructor(error: string, rejected: RejectedRefs[]) {
     super(
       [
         `${error.replace(/[.!?]+$/, "")}.`,
-        hint === undefined ? undefined : `Hint: ${hint}`,
-        [warning, list.join(", ")].filter(Boolean).join(" "),
+        ...rejected.flatMap(({ warning, hint, refs }) => {
+          const list = refs.map(({ ref, reason }) => `${ref}${reason === undefined ? "" : ` (reason: ${reason})`}`);
+          return [
+            hint === undefined ? undefined : `Hint: ${hint}`,
+            [warning, list.join(", ")].filter(Boolean).join(" "),
+          ];
+        }),
       ]
         .filter(Boolean)
         .join("\n"),
     );
-    this.name = "UnexpectedlyMovedRefsError";
-    this.hint = hint;
-    this.refs = refs;
+    this.name = "PushRejectedError";
+    this.rejected = rejected;
   }
 }
 
-const UNEXPECTEDLY_MOVED_REFS_HEADING = "Warning: The following references unexpectedly moved on the remote";
-const MOVED_REF_LINE_RE = /^\s+(\S+)(?:\s*\(reason:\s*(.*?)\s*\))?\s*$/;
+const REJECTED_REFS_HEADINGS = [
+  "Warning: The following references unexpectedly moved on the remote",
+  "Warning: The remote rejected the following updates",
+];
+const REJECTED_REF_LINE_RE = /^\s+(\S+)(?:\s*\(reason:\s*(.*?)\s*\))?\s*$/;
 
 /**
- * Detects the "references unexpectedly moved on the remote" failure `jj git push` reports when the remote was
- * updated since the last fetch. Returns undefined unless stderr contains both that warning and an error line.
+ * Detects the warnings `jj git push` prints for references it refused or failed to update on the remote. Returns
+ * undefined unless stderr contains at least one of them and an error line.
  */
-function parseUnexpectedlyMovedRefs(stderr: string): UnexpectedlyMovedRefsFailure | undefined {
+function parsePushRejection(stderr: string): { error: string; rejected: RejectedRefs[] } | undefined {
   const lines = stderr.split("\n");
-  const headingIndex = lines.findIndex((line) => line.startsWith(UNEXPECTEDLY_MOVED_REFS_HEADING));
-  if (headingIndex === -1) {
-    return undefined;
-  }
-  const refs: UnexpectedlyMovedRef[] = [];
-  let index = headingIndex + 1;
-  for (; index < lines.length; index++) {
-    const match = lines[index].match(MOVED_REF_LINE_RE);
-    if (!match) {
-      break;
+  const rejected: RejectedRefs[] = [];
+  let index = 0;
+  while (index < lines.length) {
+    if (!REJECTED_REFS_HEADINGS.some((heading) => lines[index].startsWith(heading))) {
+      index++;
+      continue;
     }
-    refs.push(match[2] === undefined ? { ref: match[1] } : { ref: match[1], reason: match[2] });
+    const refs: RejectedRef[] = [];
+    let end = index + 1;
+    for (; end < lines.length; end++) {
+      const match = lines[end].match(REJECTED_REF_LINE_RE);
+      if (!match) {
+        break;
+      }
+      refs.push(match[2] === undefined ? { ref: match[1] } : { ref: match[1], reason: match[2] });
+    }
+    const hint = lines[end]?.match(/^Hint: (.*?)\s*$/)?.[1];
+    rejected.push({ warning: lines[index].trimEnd(), hint, refs });
+    index = hint === undefined ? end : end + 1;
   }
-  const hint = lines[index]?.match(/^Hint: (.*?)\s*$/)?.[1];
   const error = lines
-    .slice(index)
     .find((line) => line.startsWith("Error: "))
     ?.slice("Error: ".length)
     .trimEnd();
-  if (error === undefined) {
-    return undefined;
-  }
-  return { error, warning: lines[headingIndex].trimEnd(), hint, refs };
+  return rejected.length > 0 && error !== undefined ? { error, rejected } : undefined;
 }
 
 export function parseJJError(error: unknown): Error {
@@ -156,9 +164,9 @@ export function convertJJErrors(e: unknown): never {
     if (text.includes("resolved to more than one operation")) {
       throw new DivergentOperationsError(e.message);
     }
-    const movedRefs = parseUnexpectedlyMovedRefs(text);
-    if (movedRefs) {
-      throw new UnexpectedlyMovedRefsError(movedRefs);
+    const rejection = parsePushRejection(text);
+    if (rejection) {
+      throw new PushRejectedError(rejection.error, rejection.rejected);
     }
   }
   throw e;

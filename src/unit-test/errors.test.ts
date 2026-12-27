@@ -5,7 +5,7 @@ import {
   convertJJErrors,
   DivergentOperationsError,
   StaleWorkingCopyError,
-  UnexpectedlyMovedRefsError,
+  PushRejectedError,
   extractJJWarning,
 } from "../errors";
 
@@ -47,69 +47,103 @@ function convert(stderr: string): unknown {
   return undefined;
 }
 
-describe("convertJJErrors: unexpectedly moved remote refs Test Suite", () => {
-  const hint = "Try fetching from the remote, then make the bookmark point to where you want it to be, and push again.";
-  const heading = "Warning: The following references unexpectedly moved on the remote:";
-  const stderr =
+describe("convertJJErrors: rejected pushes Test Suite", () => {
+  const movedHeading = "Warning: The following references unexpectedly moved on the remote:";
+  const fetchHint =
+    "Try fetching from the remote, then make the bookmark point to where you want it to be, and push again.";
+  const rejectedHeading = "Warning: The remote rejected the following updates:";
+  const permissionHint = "Try checking if you have permission to push to all the bookmarks.";
+  const moved = `${movedHeading}\n  refs/heads/bookmark-a (reason: stale info)\nHint: ${fetchHint}\n`;
+  const stderr = (warnings: string) =>
     "Changes to push to origin:\n" +
     "  bookmark: bookmark-a [move sideways from aa0000000001 to bb0000000002]\n" +
-    `${heading}\n` +
-    "  refs/heads/bookmark-a (reason: stale info)\n" +
-    `Hint: ${hint}\n` +
+    warnings +
     "Error: Failed to push some bookmarks\n";
 
   it("reports the error, then the hint, then the warning with the moved refs", () => {
-    const thrown = convert(stderr);
-    assert.ok(thrown instanceof UnexpectedlyMovedRefsError);
+    const thrown = convert(stderr(moved));
+    assert.ok(thrown instanceof PushRejectedError);
     assert.equal(
       thrown.message,
-      `Failed to push some bookmarks.\nHint: ${hint}\n${heading} refs/heads/bookmark-a (reason: stale info)`,
+      `Failed to push some bookmarks.\nHint: ${fetchHint}\n${movedHeading} refs/heads/bookmark-a (reason: stale info)`,
     );
-    assert.equal(thrown.hint, hint);
-    assert.deepEqual(thrown.refs, [{ ref: "refs/heads/bookmark-a", reason: "stale info" }]);
+    assert.deepEqual(thrown.rejected, [
+      { warning: movedHeading, hint: fetchHint, refs: [{ ref: "refs/heads/bookmark-a", reason: "stale info" }] },
+    ]);
   });
 
   it("lists every moved ref, with or without a reason", () => {
     const thrown = convert(
-      stderr
-        .replace("  refs/heads/bookmark-a (reason: stale info)\n", "")
-        .replace(`${heading}\n`, `${heading}\n  refs/heads/bookmark-b (reason: stale info)\n  refs/heads/bookmark-a\n`),
+      stderr(
+        `${movedHeading}\n  refs/heads/bookmark-b (reason: stale info)\n  refs/heads/bookmark-a\nHint: ${fetchHint}\n`,
+      ),
     );
-    assert.ok(thrown instanceof UnexpectedlyMovedRefsError);
+    assert.ok(thrown instanceof PushRejectedError);
     assert.equal(
       thrown.message,
-      `Failed to push some bookmarks.\nHint: ${hint}\n${heading} refs/heads/bookmark-b (reason: stale info), refs/heads/bookmark-a`,
+      `Failed to push some bookmarks.\nHint: ${fetchHint}\n${movedHeading} refs/heads/bookmark-b (reason: stale info), refs/heads/bookmark-a`,
     );
-    assert.deepEqual(thrown.refs, [
-      { ref: "refs/heads/bookmark-b", reason: "stale info" },
-      { ref: "refs/heads/bookmark-a" },
-    ]);
   });
 
   it("omits the hint when jj printed none", () => {
-    const thrown = convert(stderr.replace(`Hint: ${hint}\n`, ""));
-    assert.ok(thrown instanceof UnexpectedlyMovedRefsError);
-    assert.equal(thrown.hint, undefined);
+    const thrown = convert(stderr(`${movedHeading}\n  refs/heads/bookmark-a (reason: stale info)\n`));
+    assert.ok(thrown instanceof PushRejectedError);
     assert.equal(
       thrown.message,
-      `Failed to push some bookmarks.\n${heading} refs/heads/bookmark-a (reason: stale info)`,
+      `Failed to push some bookmarks.\n${movedHeading} refs/heads/bookmark-a (reason: stale info)`,
+    );
+  });
+
+  it("reports refs the remote rejected the same way", () => {
+    const thrown = convert(
+      "Changes to push to origin:\n" +
+        "  bookmark: bookmark-c [move forward from cc0000000003 to dd0000000004]\n" +
+        "remote: nope        \n" +
+        `${rejectedHeading}\n` +
+        "  refs/heads/bookmark-c (reason: pre-receive hook declined)\n" +
+        `Hint: ${permissionHint}\n` +
+        "Error: Failed to push some bookmarks\n",
+    );
+    assert.ok(thrown instanceof PushRejectedError);
+    assert.equal(
+      thrown.message,
+      `Failed to push some bookmarks.\nHint: ${permissionHint}\n${rejectedHeading} refs/heads/bookmark-c (reason: pre-receive hook declined)`,
+    );
+    assert.deepEqual(thrown.rejected, [
+      {
+        warning: rejectedHeading,
+        hint: permissionHint,
+        refs: [{ ref: "refs/heads/bookmark-c", reason: "pre-receive hook declined" }],
+      },
+    ]);
+  });
+
+  it("keeps each warning with its own hint when both kinds are rejected", () => {
+    const rejected = `${rejectedHeading}\n  refs/heads/bookmark-c (reason: pre-receive hook declined)\nHint: ${permissionHint}\n`;
+    const thrown = convert(stderr(moved + rejected));
+    assert.ok(thrown instanceof PushRejectedError);
+    assert.equal(
+      thrown.message,
+      `Failed to push some bookmarks.\nHint: ${fetchHint}\n${movedHeading} refs/heads/bookmark-a (reason: stale info)\nHint: ${permissionHint}\n${rejectedHeading} refs/heads/bookmark-c (reason: pre-receive hook declined)`,
+    );
+    assert.deepEqual(
+      thrown.rejected.map((r) => r.hint),
+      [fetchHint, permissionHint],
     );
   });
 
   it("rethrows unchanged when there is no error line", () => {
-    const err = processError(stderr.replace("Error: Failed to push some bookmarks\n", ""));
+    const err = processError(moved);
     assert.throws(
       () => convertJJErrors(err),
       (thrown: unknown) => thrown === err,
     );
   });
 
-  it("rethrows other push failures unchanged", () => {
+  it("rethrows other failures unchanged", () => {
     const err = processError(
-      "Warning: The remote rejected the following updates:\n" +
-        "  refs/heads/bookmark-a (reason: non-fast-forward)\n" +
-        "Hint: Try checking if you have permission to push to all the bookmarks.\n" +
-        "Error: Failed to push some bookmarks\n",
+      "Error: Non-tracking remote bookmark bookmark-a@origin exists\n" +
+        "Hint: Run `jj bookmark track bookmark-a@origin` to import the remote bookmark.\n",
     );
     assert.throws(
       () => convertJJErrors(err),
