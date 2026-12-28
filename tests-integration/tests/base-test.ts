@@ -190,7 +190,7 @@ export const test = base.extend<TestFixtures, WorkerFixtures>({
         "update.mode": "none",
         "update.showReleaseNotes": false,
         "extensions.autoCheckUpdates": false,
-        "extensions.autoUpdate": false,
+        "extensions.autoUpdate": "off",
         "extensions.ignoreRecommendations": true,
         "workbench.enableExperiments": false,
         "workbench.settings.enableNaturalLanguageSearch": false,

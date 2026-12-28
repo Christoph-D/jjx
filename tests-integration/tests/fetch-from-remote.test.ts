@@ -38,8 +38,9 @@ test("fetch from selected remote, default remote, and all remotes", async ({
       // registering click handlers on the submenu items.
       // There is no change in the DOM to wait for, so we have to use the keyboard to bypass
       // the click handler. Retrying the full interaction handles the case where polling or
-      // file watchers cause the context menu to re-render and detach menu items.
-      await item.hover();
+      // file watchers cause the context menu to re-render and detach menu items. The hover
+      // needs a timeout because it waits forever when the menu item disappears mid-action.
+      await item.hover({ timeout: 2000 });
       await workbox.keyboard.press("Enter");
       await expect(contextView).toBeHidden();
     }).toPass();
