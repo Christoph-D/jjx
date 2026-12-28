@@ -793,8 +793,9 @@ class RepositorySourceControlManager {
     if (showChangeId) {
       parts.push(` [${formatChangeIdShort(change.changeId)}]`);
     }
-    if (change.description) {
-      parts.push(` • ${change.description}`);
+    const description = change.description.split("\n")[0].trim();
+    if (description) {
+      parts.push(` • ${description}`);
     }
     if (change.isConflict) {
       parts.push(" (conflict)");
