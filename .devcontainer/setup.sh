@@ -2,4 +2,4 @@
 
 set -e
 
-pnpm install
+pnpm install --frozen-lockfile
