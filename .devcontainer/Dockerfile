@@ -44,7 +44,8 @@ RUN mkdir -p /home/ubuntu/persistent-config
 RUN SNIPPET="export PROMPT_COMMAND='history -a' && export HISTFILE=/home/ubuntu/persistent-config/.bash_history" \
   && echo "$SNIPPET" >> "/home/ubuntu/.bashrc"
 
-RUN wget -qO- https://get.pnpm.io/install.sh | ENV="/home/ubuntu/.bashrc" SHELL="$(which bash)" bash -
+# PNPM_VERSION must match "packageManager" in package.json
+RUN wget -qO- https://get.pnpm.io/install.sh | PNPM_VERSION=12.4.2 ENV="/home/ubuntu/.bashrc" SHELL="$(which bash)" bash -
 
 WORKDIR /workspaces/jjx
 
