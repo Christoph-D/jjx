@@ -3,6 +3,7 @@ import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 import {
   decodeFileText,
+  descriptionFirstLine,
   filepathToFileset,
   filepathToRootFileset,
   formatAtRevTitle,
@@ -139,6 +140,27 @@ describe("shouldOpenWorkingCopyRightSide Test Suite", () => {
 describe("formatAtRevTitle Test Suite", () => {
   it("formats an at-revision file title", () => {
     assert.equal(formatAtRevTitle("atrev.ts", "rev-a"), "atrev.ts (rev-a)");
+  });
+});
+
+describe("descriptionFirstLine Test Suite", () => {
+  it("returns only the first line of a multi-line description", () => {
+    assert.equal(descriptionFirstLine("subject\n\nbody\nmore body"), "subject");
+  });
+
+  it("trims surrounding whitespace, including a carriage return", () => {
+    assert.equal(descriptionFirstLine("  subject  \r\nbody"), "subject");
+  });
+
+  it("falls back to (no description set) when there is no first line", () => {
+    assert.equal(descriptionFirstLine(""), "(no description set)");
+    assert.equal(descriptionFirstLine("   \nbody"), "(no description set)");
+  });
+
+  it("uses the given fallback, treating an explicit undefined as not given", () => {
+    assert.equal(descriptionFirstLine("", ""), "");
+    assert.equal(descriptionFirstLine("", "Working Copy"), "Working Copy");
+    assert.equal(descriptionFirstLine("", undefined), "(no description set)");
   });
 });
 

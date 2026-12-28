@@ -4,7 +4,7 @@ import type { JJRepository } from "./repository";
 import { createSplitCheckboxState, isSplitCheckboxStatePristine, type SplitCheckboxState } from "./split/hunk-model";
 import { toSplitViewEntries } from "./split-protocol";
 import type { SplitExtensionToWebviewMessage, SplitWebviewToExtensionMessage } from "./split-protocol";
-import { formatChangeIdShort } from "./utils";
+import { descriptionFirstLine, formatChangeIdShort } from "./utils";
 
 const MAX_TITLE_DESCRIPTION_LENGTH = 60;
 
@@ -25,12 +25,12 @@ export class SplitWebview {
   public async selectChanges(repo: JJRepository, commitId: string): Promise<SplitCheckboxState | undefined> {
     const show = await repo.show(commitId);
     const shortChangeId = formatChangeIdShort(show.change.changeId);
-    const descriptionFirstLine = show.change.description.split("\n")[0].trim() || "(no description set)";
+    const firstLine = descriptionFirstLine(show.change.description);
     const entries = await repo.getSplitFileEntries(commitId);
 
     const panel = vscode.window.createWebviewPanel(
       "jjSplitView",
-      `Split ${shortChangeId}: ${truncateDescription(descriptionFirstLine)}`,
+      `Split ${shortChangeId}: ${truncateDescription(firstLine)}`,
       vscode.ViewColumn.Active,
       {
         enableScripts: true,
@@ -64,7 +64,7 @@ export class SplitWebview {
             const msg: SplitExtensionToWebviewMessage = {
               command: "updateSplitFiles",
               entries: toSplitViewEntries(entries),
-              metadata: { shortChangeId, descriptionFirstLine },
+              metadata: { shortChangeId, descriptionFirstLine: firstLine },
               selection: latestState,
             };
             void panel.webview.postMessage(msg);

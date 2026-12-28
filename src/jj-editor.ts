@@ -6,7 +6,12 @@ import type { ExtensionState } from "./extension-state";
 import { parseJJError } from "./errors";
 import { IIPCHandler, IPCServer } from "./ipc/ipc-server";
 import { EmptyDisposable } from "./vscode-utils";
-import { escapeTomlString, formatChangeIdShort, formatChangeIdShortWithUnknownOffset } from "./utils";
+import {
+  descriptionFirstLine,
+  escapeTomlString,
+  formatChangeIdShort,
+  formatChangeIdShortWithUnknownOffset,
+} from "./utils";
 import { toWorkspaceUri } from "./workspace-paths";
 
 interface JJEditorRequest {
@@ -337,7 +342,7 @@ export class JJMergeEditor implements IIPCHandler {
       const outputContent = await fs.readFile(request.output, "utf-8");
       const labels = parseConflictLabels(outputContent);
       if (labels.left) {
-        const desc = labels.left.description.split("\n")[0] || "(no description)";
+        const desc = descriptionFirstLine(labels.left.description);
         input1 = {
           uri: leftCopyUri,
           title: resolveConflictSideTitle(this.getExtensionState(), outputUri, labels.left),
@@ -346,7 +351,7 @@ export class JJMergeEditor implements IIPCHandler {
         };
       }
       if (labels.right) {
-        const desc = labels.right.description.split("\n")[0] || "(no description)";
+        const desc = descriptionFirstLine(labels.right.description);
         input2 = {
           uri: rightCopyUri,
           title: resolveConflictSideTitle(this.getExtensionState(), outputUri, labels.right),

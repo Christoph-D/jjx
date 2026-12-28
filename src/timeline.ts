@@ -15,6 +15,7 @@ import type { RealPath } from "./types";
 import { toJJUri } from "./uri";
 import { joinRepositoryPath, repositoryRelativePath, resolveRepositoryPath, toWorkspaceUri } from "./workspace-paths";
 import {
+  descriptionFirstLine,
   filepathToFileset,
   filepathToRootFileset,
   formatAtRevTitle,
@@ -492,8 +493,7 @@ export function monotoneTimestamps(
 }
 
 function itemLabel(entry: PathLogEntry): string {
-  const description = entry.description.split("\n")[0].trim();
-  const label = description || (entry.currentWorkingCopy ? "Working Copy" : "(no description set)");
+  const label = descriptionFirstLine(entry.description, entry.currentWorkingCopy ? "Working Copy" : undefined);
   return entry.conflict ? `${label} (conflict)` : label;
 }
 

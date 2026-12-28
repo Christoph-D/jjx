@@ -17,6 +17,7 @@ import {
 import { getActiveTextEditorDiff, showErrorMessage } from "./vscode-utils";
 import {
   changeIdFromLogEntry,
+  descriptionFirstLine,
   formatAtRevTitle,
   formatChangeIdShort,
   formatChangeIdShortStandalone,
@@ -108,7 +109,7 @@ async function selectParentChange(repository: JJRepository): Promise<{ changeId:
 
   const parentOptions = status.parentChanges.map((parent) => ({
     label: parent.changeId.changeId,
-    description: parent.description.split("\n")[0].trim() || "(no description)",
+    description: descriptionFirstLine(parent.description),
     parent,
   }));
   const selection = await vscode.window.showQuickPick(parentOptions, {
@@ -336,7 +337,7 @@ async function navigateToRelativeChange(uri: vscode.Uri | undefined, revExpressi
   } else {
     const items = changes.map((entry) => ({
       label: `$(${arrow}) ${direction}: ${formatChangeIdShort(changeIdFromLogEntry(entry, maxPrefixLength))}`,
-      description: entry.description.split("\n")[0].trim() || "(no description)",
+      description: descriptionFirstLine(entry.description),
       alwaysShow: true,
       changeId: entry.change_id,
     })) satisfies vscode.QuickPickItem[];
@@ -1257,7 +1258,7 @@ export function registerInitCommands(state: ExtensionState): void {
           items.push(
             ...childChanges.map((entry) => ({
               label: `$(arrow-up) Child: ${formatChangeIdShort(changeIdFromLogEntry(entry, childMaxPrefixLength))}`,
-              description: entry.description.split("\n")[0].trim() || "(no description)",
+              description: descriptionFirstLine(entry.description),
               alwaysShow: true,
               changeId: entry.change_id,
             })),
@@ -1270,7 +1271,7 @@ export function registerInitCommands(state: ExtensionState): void {
         for (const parent of status.parentChanges) {
           items.push({
             label: `$(arrow-down) Parent: ${formatChangeIdShort(parent.changeId)}`,
-            description: parent.description.split("\n")[0].trim() || "(no description)",
+            description: descriptionFirstLine(parent.description),
             alwaysShow: true,
             changeId: parent.changeId.changeId,
           });

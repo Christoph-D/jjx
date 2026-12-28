@@ -101,6 +101,14 @@ export function formatChangeIdShortStandalone(changeId: ChangeId): string {
   return formatChangeIdShort({ ...changeId, ...affixes });
 }
 
+/**
+ * The first line of a commit description, trimmed, for single-line display; `fallback` (by
+ * default "(no description set)") when the description is empty or starts with a blank line.
+ */
+export function descriptionFirstLine(description: string, fallback = "(no description set)"): string {
+  return description.split("\n")[0].trim() || fallback;
+}
+
 // A readable label for the SCM view.
 export function formatWorkingCopyLabel(): string {
   return "Working Copy";

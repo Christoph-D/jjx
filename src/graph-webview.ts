@@ -7,6 +7,7 @@ import path from "path";
 import { showErrorMessage } from "./vscode-utils";
 import {
   changeIdAffixes,
+  descriptionFirstLine,
   formatAtRevTitle,
   formatChangeIdShort,
   formatDiffTitle,
@@ -567,8 +568,7 @@ export class JJGraphWebview implements vscode.WebviewViewProvider {
         }
         case "abandonChange": {
           const change = this.findRegularChange(message.changeId);
-          const fullDescription = change ? change.fullDescription : "";
-          const firstLine = fullDescription.split("\n")[0].trim() || "(no description set)";
+          const firstLine = descriptionFirstLine(change?.fullDescription ?? "");
           const truncated = firstLine.length > 120 ? firstLine.slice(0, 120) + "..." : firstLine;
           const prompt = change
             ? `Are you sure you want to abandon change "${formatChangeIdShort(change.id)}"?\n\n→ ${truncated}`
@@ -1150,8 +1150,7 @@ function description(entry: LogEntry) {
   if (entry.empty) {
     prefix += "(empty) ";
   }
-  const desc = entry.description.split("\n")[0] || "(no description set)";
-  return prefix + desc;
+  return prefix + descriptionFirstLine(entry.description);
 }
 
 function parseJJLogJson(

@@ -7,6 +7,7 @@ import { diffKey, interdiffKey, type JJDecorationProvider } from "./decoration-p
 import { logger } from "./logger";
 import { anyEvent, filterEvent } from "./vscode-utils";
 import {
+  descriptionFirstLine,
   formatAtRevTitle,
   formatChangeIdShort,
   formatDiffTitle,
@@ -793,7 +794,7 @@ class RepositorySourceControlManager {
     if (showChangeId) {
       parts.push(` [${formatChangeIdShort(change.changeId)}]`);
     }
-    const description = change.description.split("\n")[0].trim();
+    const description = descriptionFirstLine(change.description, "");
     if (description) {
       parts.push(` • ${description}`);
     }
