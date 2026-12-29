@@ -1,6 +1,6 @@
 import { FileDecorationProvider, FileDecoration, Uri, EventEmitter, Event, ThemeColor } from "vscode";
 import { ChangeId, FileStatus, FileStatusType, NormalizedPath, type RealPath } from "./types";
-import { resolveRev, toJJUri, getParams, type JJUriParams } from "./uri";
+import { toFsPath, resolveRev, toJJUri, getParams, type JJUriParams } from "./uri";
 import { normalizePath, fileTooltip } from "./utils";
 import { asRealPath, toRealPathSpelling, toWorkspaceSpelling } from "./workspace-paths";
 
@@ -196,7 +196,7 @@ export class JJDecorationProvider implements FileDecorationProvider {
     }
     // Decorations are keyed by resolved repository paths, while URIs from VS Code (and from
     // resource states built for the SCM view) may use the workspace folder's path spelling.
-    const fsPath = toRealPathSpelling(uri.fsPath);
+    const fsPath = toRealPathSpelling(toFsPath(uri));
     if (uri.scheme === "jj") {
       let params: JJUriParams;
       try {

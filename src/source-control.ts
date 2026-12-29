@@ -2,7 +2,7 @@ import fs from "fs";
 import path from "path";
 import os from "os";
 import * as vscode from "vscode";
-import { resolveRev, toJJUri } from "./uri";
+import { toFsPath, resolveRev, toJJUri } from "./uri";
 import { diffKey, interdiffKey, type JJDecorationProvider } from "./decoration-provider";
 import { logger } from "./logger";
 import { anyEvent, filterEvent } from "./vscode-utils";
@@ -328,7 +328,7 @@ export class WorkspaceSourceControlManager {
   }
 
   getRepositorySourceControlManagerFromUri(uri: vscode.Uri) {
-    return this.getRepositorySourceControlManagerFromRealPath(resolveRepositoryPath(uri.fsPath));
+    return this.getRepositorySourceControlManagerFromRealPath(resolveRepositoryPath(toFsPath(uri)));
   }
 
   /**
@@ -348,7 +348,7 @@ export class WorkspaceSourceControlManager {
    * computed against the result's `repositoryRoot`.
    */
   getRepositoryFromUri(uri: vscode.Uri) {
-    return this.getRepositorySourceControlManagerFromUri(uri)?.repositoryForPath(resolveRepositoryPath(uri.fsPath));
+    return this.getRepositorySourceControlManagerFromUri(uri)?.repositoryForPath(resolveRepositoryPath(toFsPath(uri)));
   }
 
   getRepositorySourceControlManagerFromResourceGroup(resourceGroup: vscode.SourceControlResourceGroup) {
@@ -428,7 +428,7 @@ export function provideOriginalResource(uri: vscode.Uri) {
   if (!rev) {
     return undefined;
   }
-  const filePath = uri.fsPath;
+  const filePath = toFsPath(uri);
   const originalUri = toJJUri(vscode.Uri.file(filePath), {
     diffOriginalRev: rev,
   });

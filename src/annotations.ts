@@ -1,6 +1,6 @@
 import * as vscode from "vscode";
 import type { ChangeWithDetails } from "./types";
-import { resolveRev } from "./uri";
+import { toFsPath, resolveRev } from "./uri";
 import type { ExtensionState } from "./extension-state";
 import { relativeTime } from "./relative-time";
 import { descriptionFirstLine, formatChangeIdShort } from "./utils";
@@ -108,7 +108,7 @@ export function registerAnnotations(state: ExtensionState): void {
     }
 
     try {
-      const changeIdsByLine = await repository.annotate(uri.fsPath, rev);
+      const changeIdsByLine = await repository.annotate(toFsPath(uri), rev);
       if (activeEditorUri === uri && changeIdsByLine.length > 0) {
         annotateInfo = { changeIdsByLine, uri };
       }

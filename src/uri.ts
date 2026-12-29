@@ -1,4 +1,4 @@
-import { Uri } from "vscode";
+import type { Uri } from "vscode";
 import type { ChangeId } from "./types";
 
 export type JJUriParams =
@@ -65,6 +65,17 @@ export function toJJUri(uri: Uri, params: JJUriParams): Uri {
     scheme: "jj",
     query: JSON.stringify(params),
   });
+}
+
+/**
+ * Converts a URI to a filesystem path, restoring the UNC server name that `Uri.fsPath` omits
+ * for schemes other than `file`.
+ */
+export function toFsPath(uri: Uri): string {
+  if (process.platform === "win32" && uri.scheme === "jj" && uri.authority) {
+    return uri.with({ scheme: "file", query: "" }).fsPath;
+  }
+  return uri.fsPath;
 }
 
 export function getParams(uri: Uri): JJUriParams {

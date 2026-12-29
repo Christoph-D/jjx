@@ -12,7 +12,7 @@ import type { PathFileChange, PathLogEntry } from "./parse-path-log";
 import { CancelledError } from "./process";
 import type { JJRepository } from "./repository";
 import type { RealPath } from "./types";
-import { toJJUri } from "./uri";
+import { toFsPath, toJJUri } from "./uri";
 import { joinRepositoryPath, repositoryRelativePath, resolveRepositoryPath, toWorkspaceUri } from "./workspace-paths";
 import {
   descriptionFirstLine,
@@ -327,7 +327,7 @@ class JJTimelineProvider implements vscode.TimelineProvider, vscode.WorkspaceTim
       operationId: repository === repoSCM.repository ? repoSCM.operationId : undefined,
     };
     const relativePath = toForwardSlashes(
-      repositoryRelativePath(repo.repositoryRoot, resolveRepositoryPath(uri.fsPath)),
+      repositoryRelativePath(repo.repositoryRoot, resolveRepositoryPath(toFsPath(uri))),
     );
     // The same file is shown through `file://` and `jj://` editors; both share one timeline.
     const key = `${repo.repositoryRoot}\0${relativePath}`;
@@ -540,7 +540,7 @@ const activeTabInput = (): unknown => vscode.window.tabGroups.activeTabGroup?.ac
 /** Whether the active editor shows the file at `uri`. */
 function activeEditorShows(uri: vscode.Uri): boolean {
   const input = activeTabInput();
-  const shows = (shown: vscode.Uri | undefined): boolean => shown?.fsPath === uri.fsPath;
+  const shows = (shown: vscode.Uri | undefined): boolean => shown !== undefined && toFsPath(shown) === toFsPath(uri);
   return (
     (input instanceof vscode.TabInputText && shows(input.uri)) ||
     (input instanceof vscode.TabInputTextDiff && (shows(input.original) || shows(input.modified)))

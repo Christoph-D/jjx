@@ -12,7 +12,7 @@ import {
   FileChangeType,
   workspace,
 } from "vscode";
-import { getParams } from "./uri";
+import { toFsPath, getParams } from "./uri";
 import type { WorkspaceSourceControlManager } from "./source-control";
 import type { JJRepository } from "./repository";
 import { eventToPromise, filterEvent } from "./vscode-utils";
@@ -86,7 +86,7 @@ export class JJFileSystemProvider implements FileSystemProvider {
         // Cached URIs may use the workspace folder's path spelling while roots are resolved.
         // Paths that no longer exist (e.g. deleted files) are re-spelled by the fallback inside
         // resolveRepositoryPath.
-        if (isDescendant(root, resolveRepositoryPath(uri.fsPath))) {
+        if (isDescendant(root, resolveRepositoryPath(toFsPath(uri)))) {
           events.push({ type: FileChangeType.Changed, uri });
           break;
         }
@@ -154,20 +154,20 @@ export class JJFileSystemProvider implements FileSystemProvider {
       throw FileSystemError.FileNotFound();
     }
 
+    const filePath = toFsPath(uri);
     let content: Uint8Array;
     if ("diffOriginalRev" in params) {
       const renamedFrom = "renamedFrom" in params ? params.renamedFrom : undefined;
-      const originalContent = await repository.getDiffOriginal(params.diffOriginalRev, uri.fsPath, renamedFrom);
+      const originalContent = await repository.getDiffOriginal(params.diffOriginalRev, filePath, renamedFrom);
       content =
-        originalContent ??
-        (await this.readFileOrNotFound(repository, params.diffOriginalRev, renamedFrom ?? uri.fsPath));
+        originalContent ?? (await this.readFileOrNotFound(repository, params.diffOriginalRev, renamedFrom ?? filePath));
     } else if ("rev" in params) {
-      content = await this.readFileOrNotFound(repository, params.rev, uri.fsPath);
+      content = await this.readFileOrNotFound(repository, params.rev, filePath);
     } else if ("interdiffFrom" in params) {
       const pair = await this.getComparisonDiffPair(
         repository,
         { mode: "interdiff", from: params.interdiffFrom.changeId, to: params.interdiffTo.changeId },
-        uri.fsPath,
+        filePath,
         params.renamedFrom,
       );
       content = (params.side === "left" ? pair.left : pair.right) ?? new Uint8Array(0);
@@ -175,7 +175,7 @@ export class JJFileSystemProvider implements FileSystemProvider {
       const pair = await this.getComparisonDiffPair(
         repository,
         { mode: "diff", from: params.diffFrom.changeId, to: params.diffTo.changeId },
-        uri.fsPath,
+        filePath,
         params.renamedFrom,
       );
       content = (params.side === "left" ? pair.left : pair.right) ?? new Uint8Array(0);
