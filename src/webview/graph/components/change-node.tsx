@@ -544,14 +544,21 @@ const ChangedFileList = memo(function ChangedFileList({ change }: { change: Regu
       {change.changedFiles!.map((f) => (
         <div
           key={f.path}
-          title="Open diff"
+          title={f.submodule ? "Submodule diff unavailable" : "Open diff"}
           class={styles.changedFile}
           data-role="changed-file"
           data-path={f.path}
           data-status={f.type.toLowerCase()}
           data-conflict={f.conflict ? "" : undefined}
+          data-submodule={f.submodule ? "" : undefined}
           onClick={(e) => {
             e.stopPropagation();
+            // A git submodule (gitlink) entry has no file contents to diff, so clicking it
+            // explains that instead of opening a (blank) diff, like the SCM view does.
+            if (f.submodule) {
+              postMessage({ command: "showSubmoduleDiffUnavailable" });
+              return;
+            }
             postMessage({
               command: "openFileDiff",
               changeId: change.id.changeId,
@@ -577,6 +584,7 @@ const ChangedFileList = memo(function ChangedFileList({ change }: { change: Regu
             {f.conflict ? "!" : ""}
           </span>
           <span class={styles.changedFilePath}>{f.path}</span>
+          {f.submodule && <span class={styles.changedFileDetail}>(submodule)</span>}
         </div>
       ))}
     </div>

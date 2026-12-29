@@ -1153,8 +1153,11 @@ export class JJRepository {
           ? { renamedFrom: toForwardSlashes(repositoryRelativePath(this.repositoryRoot, fileStatus.renamedFrom)) }
           : {}),
         conflict: fileStatus.isConflict ?? fileStatus.type === "X",
-        ...(counts && !counts.binary ? { linesAdded: counts.added, linesRemoved: counts.removed } : {}),
+        ...(counts && !counts.binary && !fileStatus.isSubmodule
+          ? { linesAdded: counts.added, linesRemoved: counts.removed }
+          : {}),
         ...(counts?.binary ? { binary: true } : {}),
+        ...(fileStatus.isSubmodule ? { submodule: true } : {}),
       };
     });
 

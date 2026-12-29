@@ -155,6 +155,7 @@ function ChangedFileRow({ change, file }: { change: ChangeDetails; file: Changed
       <span class="detailsFilePath">{file.path}</span>
       {file.renamedFrom !== undefined && <span class="detailsFileDetail">← {file.renamedFrom}</span>}
       {file.binary && <span class="detailsFileDetail">binary</span>}
+      {file.submodule && <span class="detailsFileDetail">submodule</span>}
       {file.linesAdded !== undefined && file.linesAdded > 0 && (
         <span class="detailsFileDetail detailsAdded">+{file.linesAdded}</span>
       )}

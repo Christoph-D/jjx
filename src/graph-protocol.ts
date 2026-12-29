@@ -19,6 +19,8 @@ export interface ChangedFile {
   path: string;
   renamedFrom?: string;
   conflict: boolean;
+  // True for a git submodule (gitlink) entry, which jj lists like a file but cannot show or diff.
+  submodule?: boolean;
 }
 
 interface ChangeNodeBase {
@@ -171,6 +173,7 @@ export type WebviewToExtensionMessage =
     }
   | { command: "openFileAtRevision"; changeId: FullChangeId; path: string }
   | { command: "openFileInWorkingCopy"; path: string }
+  | { command: "showSubmoduleDiffUnavailable" }
   | { command: "copyPath"; path: string }
   | { command: "copyRelativePath"; path: string }
   | { command: "updateStale" }

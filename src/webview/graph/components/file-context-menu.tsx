@@ -5,7 +5,8 @@ import { Menu, MenuItem, MenuSeparator } from "./menu-container";
 // the working-copy group shows "Open File" (the working-copy file itself) while
 // other groups additionally offer "Open File in Working Copy". "Open File" is
 // omitted for deleted files outside the working copy because they do not exist
-// at their own revision.
+// at their own revision. A git submodule (gitlink) entry cannot be shown or
+// diffed like a file, so it only offers the copy actions.
 export function FileContextMenu() {
   const state = fileContextMenu.value;
   if (!state) {
@@ -14,25 +15,28 @@ export function FileContextMenu() {
 
   const { change, file } = state;
   const isWorkingCopy = change.currentWorkingCopy;
+  const isSubmodule = file.submodule === true;
 
   return (
     <Menu id="file-context-menu" state={state} onClick={(e) => e.stopPropagation()}>
-      <MenuItem
-        action="openFileDiff"
-        onClick={() => {
-          postMessage({
-            command: "openFileDiff",
-            changeId: change.id.changeId,
-            path: file.path,
-            status: file.type,
-            ...(file.renamedFrom ? { renamedFrom: file.renamedFrom } : {}),
-          });
-          fileContextMenu.value = null;
-        }}
-      >
-        View as Diff
-      </MenuItem>
-      {(isWorkingCopy || file.type !== "D") && (
+      {!isSubmodule && (
+        <MenuItem
+          action="openFileDiff"
+          onClick={() => {
+            postMessage({
+              command: "openFileDiff",
+              changeId: change.id.changeId,
+              path: file.path,
+              status: file.type,
+              ...(file.renamedFrom ? { renamedFrom: file.renamedFrom } : {}),
+            });
+            fileContextMenu.value = null;
+          }}
+        >
+          View as Diff
+        </MenuItem>
+      )}
+      {!isSubmodule && (isWorkingCopy || file.type !== "D") && (
         <MenuItem
           action="openFileAtRevision"
           onClick={() => {
@@ -43,7 +47,7 @@ export function FileContextMenu() {
           Open File
         </MenuItem>
       )}
-      {!isWorkingCopy && (
+      {!isSubmodule && !isWorkingCopy && (
         <MenuItem
           action="openFileInWorkingCopy"
           onClick={() => {

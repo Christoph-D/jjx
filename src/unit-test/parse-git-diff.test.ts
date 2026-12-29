@@ -112,6 +112,14 @@ describe("parseGitDiffLineCounts Test Suite", () => {
     assert.deepEqual(counts.get("script.sh"), { added: 0, removed: 0, binary: false });
   });
 
+  it("keys git submodule (gitlink) pointer changes by the header path with zero line counts", () => {
+    // A submodule pointer change has no ---/+++ lines, so nothing here tells it apart from a
+    // mode-only change; callers rely on the file status instead.
+    const output = ["diff --git a/child b/child", "index 33115a348c..e70071954d 040000"].join("\n");
+    const counts = parseGitDiffLineCounts(output);
+    assert.deepEqual(counts.get("child"), { added: 0, removed: 0, binary: false });
+  });
+
   it("ignores the no-newline marker", () => {
     const output = [
       "diff --git a/a.txt b/a.txt",

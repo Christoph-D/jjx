@@ -82,7 +82,7 @@ export interface SignatureWithTimestamp {
 /**
  * A changed file of a change, reduced to what the Details view shows: the status (and rename
  * source) as in the graph view's changed-files list, plus the file's added/removed line
- * counts. Binary files carry no line counts and are flagged instead.
+ * counts. Binary files and git submodules carry no line counts and are flagged instead.
  */
 export interface ChangedFileDelta {
   type: FileStatusType;
@@ -92,6 +92,7 @@ export interface ChangedFileDelta {
   linesAdded?: number;
   linesRemoved?: number;
   binary?: boolean;
+  submodule?: boolean;
 }
 
 export interface ChangeDetails {

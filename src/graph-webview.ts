@@ -735,6 +735,11 @@ export class JJGraphWebview implements vscode.WebviewViewProvider {
           }
           break;
         }
+        // The click action of a git submodule (gitlink) entry in the changed-files list: jj cannot
+        // show or diff a submodule's contents like a file's, so explain that instead.
+        case "showSubmoduleDiffUnavailable":
+          await vscode.commands.executeCommand("jj.showSubmoduleDiffUnavailable");
+          break;
         case "copyPath":
           await vscode.env.clipboard.writeText(
             toWorkspaceUri(joinRepositoryPath(repo.repositoryRoot, message.path)).fsPath,
@@ -1240,6 +1245,7 @@ function parseJJLogJson(
               ? { renamedFrom: toForwardSlashes(repositoryRelativePath(repositoryRoot, f.renamedFrom)) }
               : {}),
             conflict: f.isConflict ?? f.type === "X",
+            ...(f.isSubmodule ? { submodule: true } : {}),
           }))
         : undefined;
 
