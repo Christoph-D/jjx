@@ -108,7 +108,7 @@ async function selectParentChange(repository: JJRepository): Promise<{ changeId:
   }
 
   const parentOptions = status.parentChanges.map((parent) => ({
-    label: parent.changeId.changeId,
+    label: formatChangeIdShort(parent.changeId),
     description: descriptionFirstLine(parent.description),
     parent,
   }));
