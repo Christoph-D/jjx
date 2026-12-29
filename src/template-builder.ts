@@ -105,18 +105,38 @@ export function generateTemplate(fields: TemplateFields): string {
   return `"{" ++ ${fieldsStr} ++ "}\\n"`;
 }
 
-const DIFF_FILE_ENTRY_FIELDS: TemplateFields = {
-  status_char: { type: "string", expr: "entry.status_char()" },
-  source_path: { type: "string", expr: "entry.source().path().display()" },
-  target_path: { type: "string", expr: "entry.target().path().display()" },
-  is_conflict: { type: "boolean", expr: "entry.target().conflict()" },
-  // jj lists a git submodule (gitlink) like a file, but it cannot be shown or diffed like one.
-  // An added submodule has no source side and a removed one no target side, so both are checked.
-  is_submodule: {
-    type: "boolean",
-    expr: 'entry.source().file_type() == "git-submodule" || entry.target().file_type() == "git-submodule"',
-  },
-};
+/**
+ * The fields of one diff entry, addressed as `entry` inside the `diff_files` arrays and as `self` in
+ * {@link DIFF_ENTRY_TEMPLATE}.
+ */
+function diffEntryFields(entry: string): TemplateFields {
+  return {
+    status_char: { type: "string", expr: `${entry}.status_char()` },
+    source_path: { type: "string", expr: `${entry}.source().path().display()` },
+    target_path: { type: "string", expr: `${entry}.target().path().display()` },
+    is_conflict: { type: "boolean", expr: `${entry}.target().conflict()` },
+    // jj lists a git submodule (gitlink) like a file, but it cannot be shown or diffed like one.
+    // An added submodule has no source side and a removed one no target side, so both are checked.
+    is_submodule: {
+      type: "boolean",
+      expr: `${entry}.source().file_type() == "git-submodule" || ${entry}.target().file_type() == "git-submodule"`,
+    },
+  };
+}
+
+const DIFF_FILE_ENTRY_FIELDS: TemplateFields = diffEntryFields("entry");
+
+/**
+ * The template of `jj diff --from <from> --to <to> -T <template>`, which jj evaluates once per diff
+ * entry with `self` being the entry: one JSON object per line, with the same fields as `diff_files`.
+ */
+export const DIFF_ENTRY_TEMPLATE = generateTemplate(diffEntryFields("self"));
+
+/**
+ * The template of `jj file list -r <rev> -T <template>`: one `<path> <file type>` line per file. In
+ * `jj file list -T`, the tree entry's methods are bare keywords (`file_type`, not `file_type()`).
+ */
+export const FILE_TYPE_TEMPLATE = 'path.display() ++ " " ++ file_type ++ "\\n"';
 
 const SHOW_ENTRY_FIELDS: TemplateFields = {
   change_id: { type: "string", expr: "change_id" },

@@ -16,6 +16,8 @@ import {
   WORKSPACE_LIST_TEMPLATE,
   PATH_LOG_TEMPLATE,
   buildFileLogTemplate,
+  DIFF_ENTRY_TEMPLATE,
+  FILE_TYPE_TEMPLATE,
 } from "./template-builder";
 import { spawn } from "cross-spawn";
 import type { ChildProcess } from "child_process";
@@ -32,7 +34,7 @@ import {
 import { parseFileStatuses, type ParsedFileStatuses, parseUntrackedFileStatuses } from "./parse-file-statuses";
 import { parseGitDiffLineCounts } from "./parse-git-diff";
 import { readSnapshotDir, readSnapshotFile } from "./diff-snapshot";
-import { parseInterdiffSummary } from "./parse-interdiff-summary";
+import { flagSubmoduleFileStatuses, parseInterdiffSummary, parseSubmodulePaths } from "./parse-interdiff-summary";
 import { parsePathLog, type PathLogEntry } from "./parse-path-log";
 import { logger } from "./logger";
 import { quoteJjName } from "./quote";
@@ -2101,15 +2103,41 @@ export class JJRepository {
   }
 
   /**
-   * Lists the files that differ between two revisions. With `mode === "interdiff"` this runs
-   * `jj interdiff --summary --from <from> --to <to>` (the diff that `to` introduces, expressed
-   * against `from`); with `mode === "diff"` it runs `jj diff --summary --from <from> --to <to>`
-   * (a direct tree-to-tree comparison). Output format is `<status> <path>`, renames as
-   * `{from => to}`.
+   * Lists the files that differ between two revisions, flagging git submodules (gitlinks), whose
+   * contents jj cannot show or diff. `jj interdiff` accepts no template, so with
+   * `mode === "interdiff"` the entries come from `jj interdiff --summary --from <from> --to <to>`
+   * (the diff that `to` introduces, expressed against `from`) and their file types are looked up in
+   * `jj file list` of both revisions, as a path deleted in the comparison is absent from `toRev`'s
+   * file list. With `mode === "diff"`, `jj diff --from <from> --to <to>` (a direct tree-to-tree
+   * comparison) reports each entry as JSON, including its file type.
    */
-  async comparisonSummary(mode: "diff" | "interdiff", fromRev: string, toRev: string): Promise<FileStatus[]> {
-    const output = (await this.jjCommandRead([mode, "--summary", "--from", fromRev, "--to", toRev])).toString();
-    return parseInterdiffSummary(output, this.repositoryRoot);
+  async comparisonSummary(
+    mode: "diff" | "interdiff",
+    fromRev: string,
+    toRev: string,
+    options: ReadOptions = {},
+  ): Promise<FileStatus[]> {
+    if (mode === "diff") {
+      const output = (
+        await this.jjCommandRead(["diff", "--from", fromRev, "--to", toRev, "-T", DIFF_ENTRY_TEMPLATE], options)
+      ).toString();
+      const diffFiles = this.splitLines(output).map((line) => JSON.parse(line) as DiffFileEntry);
+      return this.parseFileStatuses(diffFiles, undefined).fileStatuses;
+    }
+    const output = (
+      await this.jjCommandRead(["interdiff", "--summary", "--from", fromRev, "--to", toRev], options)
+    ).toString();
+    const fileStatuses = parseInterdiffSummary(output, this.repositoryRoot);
+    if (fileStatuses.length === 0) {
+      return fileStatuses;
+    }
+    const fileLists = await Promise.all(
+      [fromRev, toRev].map((rev) => this.jjCommandRead(["file", "list", "-r", rev, "-T", FILE_TYPE_TEMPLATE], options)),
+    );
+    const submodulePaths = new Set(
+      fileLists.flatMap((fileList) => [...parseSubmodulePaths(fileList.toString(), this.repositoryRoot)]),
+    );
+    return flagSubmoduleFileStatuses(fileStatuses, submodulePaths);
   }
 
   /**

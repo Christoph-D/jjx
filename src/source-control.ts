@@ -1156,6 +1156,24 @@ function buildComparisonDiffResourceStates(
       mode === "interdiff"
         ? toJJUri(fileUri, { interdiffFrom: from, interdiffTo: to, side, ...renameParams })
         : toJJUri(fileUri, { diffFrom: from, diffTo: to, side, ...renameParams });
+    const resourceUri = makeSideUri("right");
+    const decorations = {
+      strikeThrough: fileStatus.type === "D",
+      tooltip: fileDisplayName(fileStatus),
+    };
+    // A git submodule (gitlink) entry has no file content to show, so clicking it explains that
+    // instead of opening a (blank) diff. As in buildResourceStates, the context value carries the
+    // `submodule` token that the `when` clauses of the file quick actions in package.json test.
+    const isSubmodule = fileStatus.isSubmodule === true;
+    const statusContextValue = `status-${fileStatus.type.toLowerCase()}`;
+    if (isSubmodule) {
+      return {
+        resourceUri,
+        contextValue: `${statusContextValue} submodule`,
+        decorations,
+        command: { title: "Open", command: "jj.showSubmoduleDiffUnavailable" },
+      };
+    }
     const leftUri = fileStatus.type === "A" ? toJJUri(fileUri, { deleted: true }) : makeSideUri("left");
     const rightUri =
       fileStatus.type === "D"
@@ -1164,11 +1182,9 @@ function buildComparisonDiffResourceStates(
           ? fileUri
           : makeSideUri("right");
     return {
-      resourceUri: makeSideUri("right"),
-      decorations: {
-        strikeThrough: fileStatus.type === "D",
-        tooltip: path.basename(fileStatus.file),
-      },
+      resourceUri,
+      contextValue: statusContextValue,
+      decorations,
       command: {
         title: "Open",
         command: "vscode.diff",
