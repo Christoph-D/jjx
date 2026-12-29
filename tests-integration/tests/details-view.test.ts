@@ -21,14 +21,16 @@ test("details view shows the selected change and follows the graph selection", a
   const undoButton = graphPaneHeader.getByRole("button", { name: "Undo", exact: true });
 
   await test.step("info button is the left-most button in the graph toolbar", async () => {
-    const detailsBox = await detailsButton.boundingBox();
-    const fetchBox = await fetchButton.boundingBox();
-    const undoBox = await undoButton.boundingBox();
-    expect(detailsBox).not.toBeNull();
-    expect(fetchBox).not.toBeNull();
-    expect(undoBox).not.toBeNull();
-    expect(detailsBox!.x).toBeLessThan(fetchBox!.x);
-    expect(detailsBox!.x).toBeLessThan(undoBox!.x);
+    await expect(async () => {
+      const detailsBox = await detailsButton.boundingBox();
+      const fetchBox = await fetchButton.boundingBox();
+      const undoBox = await undoButton.boundingBox();
+      expect(detailsBox).not.toBeNull();
+      expect(fetchBox).not.toBeNull();
+      expect(undoBox).not.toBeNull();
+      expect(detailsBox!.x).toBeLessThan(fetchBox!.x);
+      expect(detailsBox!.x).toBeLessThan(undoBox!.x);
+    }).toPass();
   });
 
   await detailsButton.click();
