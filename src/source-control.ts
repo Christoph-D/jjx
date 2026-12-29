@@ -191,7 +191,7 @@ export class WorkspaceSourceControlManager {
           return false;
         }
 
-        const repoUri = vscode.Uri.file(repoRoot.replace(/^\\\\\?\\UNC\\/, "\\\\")).toString();
+        const repoUri = vscode.Uri.file(repoRoot).toString();
 
         if (!newRepoInfos.has(repoUri)) {
           newRepoInfos.set(repoUri, {
@@ -224,7 +224,7 @@ export class WorkspaceSourceControlManager {
 
     const oldRepoSCMsByKey = new Map<string, RepositorySourceControlManager>();
     for (const repoSCM of this.repoSCMs) {
-      const key = vscode.Uri.file(repoSCM.repositoryRoot.replace(/^\\\\\?\\UNC\\/, "\\\\")).toString();
+      const key = vscode.Uri.file(repoSCM.repositoryRoot).toString();
       oldRepoSCMsByKey.set(key, repoSCM);
     }
 

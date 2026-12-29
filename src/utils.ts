@@ -166,6 +166,13 @@ export function toForwardSlashes(p: string): string {
   return isWindows ? p.replace(/\\/g, "/") : p;
 }
 
+export function stripWindowsExtendedPathPrefix(fsPath: string): string {
+  if (process.platform !== "win32") {
+    return fsPath;
+  }
+  return fsPath.replace(/^\\\\\?\\UNC\\/i, "\\\\").replace(/^\\\\\?\\/i, "");
+}
+
 // Windows & Mac are currently being handled
 // as case insensitive file systems in VS Code.
 function foldCase(path: string): string {

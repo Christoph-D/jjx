@@ -1,7 +1,7 @@
 import fs from "fs";
 import path from "path";
 import * as vscode from "vscode";
-import { remapPathSpelling, type PathSpellingMapping } from "./utils";
+import { remapPathSpelling, stripWindowsExtendedPathPrefix, type PathSpellingMapping } from "./utils";
 import type { RealPath, WorkspacePath } from "./types";
 
 // Mappings between workspace folder paths as spelled by VS Code and their resolved (realpath)
@@ -29,7 +29,7 @@ function workspaceFolderMappings(): { byWorkspacePath: PathSpellingMapping[]; by
       } catch {
         // The folder may not exist on disk (yet); fall back to VS Code's spelling.
       }
-      return { from: workspacePath, to: realPath };
+      return { from: workspacePath, to: stripWindowsExtendedPathPrefix(realPath) };
     });
     cachedByWorkspacePath = longestFromSideFirst(mappings);
     cachedByRealPath = longestFromSideFirst(mappings.map(({ from, to }) => ({ from: to, to: from })));
@@ -53,7 +53,9 @@ export function asRealPath(fsPath: string): RealPath {
  * spelling.
  */
 export function toRealPathSpelling(fsPath: string): RealPath {
-  return asRealPath(remapPathSpelling(fsPath, workspaceFolderMappings().byWorkspacePath) ?? fsPath);
+  return asRealPath(
+    stripWindowsExtendedPathPrefix(remapPathSpelling(fsPath, workspaceFolderMappings().byWorkspacePath) ?? fsPath),
+  );
 }
 
 /**
@@ -65,7 +67,7 @@ export function toRealPathSpelling(fsPath: string): RealPath {
  */
 export function resolveRepositoryPath(fsPath: string): RealPath {
   try {
-    return asRealPath(fs.realpathSync.native(fsPath));
+    return asRealPath(stripWindowsExtendedPathPrefix(fs.realpathSync.native(fsPath)));
   } catch {
     return toRealPathSpelling(fsPath);
   }

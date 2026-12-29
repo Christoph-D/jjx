@@ -48,6 +48,7 @@ import {
   maxChangeIdPrefixLength,
   normalizePath,
   pathEquals,
+  stripWindowsExtendedPathPrefix,
   toForwardSlashes,
 } from "./utils";
 import {
@@ -1966,7 +1967,7 @@ export class JJRepository {
       // No such workspace, or its root is unrecorded/unresolvable.
       return undefined;
     }
-    root = root.trim();
+    root = stripWindowsExtendedPathPrefix(root.trim());
     // jj 0.38–0.39 print a path relative to the repo's .jj directory, which
     // cannot be resolved reliably (and must never be used for deletion).
     return path.isAbsolute(root) ? root : undefined;

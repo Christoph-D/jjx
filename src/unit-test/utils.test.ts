@@ -16,6 +16,7 @@ import {
   formatWorkingCopyTitle,
   remapPathSpelling,
   shouldOpenWorkingCopyRightSide,
+  stripWindowsExtendedPathPrefix,
 } from "../utils";
 import { formatFullChangeId } from "../graph-protocol";
 import type { FullChangeId } from "../types";
@@ -37,6 +38,54 @@ describe("filepathToRootFileset Test Suite", () => {
 
   it("escapes backslashes and double quotes", () => {
     assert.equal(filepathToRootFileset('a"b\\c'), 'root:"a\\"b\\\\c"');
+  });
+});
+
+describe("stripWindowsExtendedPathPrefix Test Suite", () => {
+  function withPlatform(platform: NodeJS.Platform, fn: () => void): void {
+    const originalPlatform = process.platform;
+    Object.defineProperty(process, "platform", { value: platform, configurable: true });
+    try {
+      fn();
+    } finally {
+      Object.defineProperty(process, "platform", { value: originalPlatform, configurable: true });
+    }
+  }
+
+  it("converts an extended UNC prefix to a normal UNC path on Windows", () => {
+    withPlatform("win32", () => {
+      assert.equal(stripWindowsExtendedPathPrefix("\\\\?\\UNC\\server\\share\\repo"), "\\\\server\\share\\repo");
+    });
+  });
+
+  it("converts a local extended-length path to a normal path on Windows", () => {
+    withPlatform("win32", () => {
+      assert.equal(stripWindowsExtendedPathPrefix("\\\\?\\C:\\repo"), "C:\\repo");
+    });
+  });
+
+  it("handles a lowercase UNC prefix on Windows", () => {
+    withPlatform("win32", () => {
+      assert.equal(stripWindowsExtendedPathPrefix("\\\\?\\unc\\server\\share"), "\\\\server\\share");
+    });
+  });
+
+  it("leaves paths without an extended prefix unchanged on Windows", () => {
+    withPlatform("win32", () => {
+      assert.equal(stripWindowsExtendedPathPrefix("\\\\server\\share\\repo"), "\\\\server\\share\\repo");
+      assert.equal(stripWindowsExtendedPathPrefix("C:\\repo"), "C:\\repo");
+      assert.equal(stripWindowsExtendedPathPrefix("/repo"), "/repo");
+    });
+  });
+
+  it("leaves extended prefixes unchanged on non-Windows platforms", () => {
+    withPlatform("linux", () => {
+      assert.equal(
+        stripWindowsExtendedPathPrefix("\\\\?\\UNC\\server\\share\\repo"),
+        "\\\\?\\UNC\\server\\share\\repo",
+      );
+      assert.equal(stripWindowsExtendedPathPrefix("\\\\?\\C:\\repo"), "\\\\?\\C:\\repo");
+    });
   });
 });
 
