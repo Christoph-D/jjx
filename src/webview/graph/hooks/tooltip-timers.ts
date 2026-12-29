@@ -16,11 +16,28 @@ const DIFF_STATS_PREFETCH_DELAY_MS = 100;
 export function createTooltipTimers() {
   const startHoverTimers = (change: RegularChangeNode, pageX: number, pageY: number) => {
     if (!diffStatsCache.value.has(change.id.changeId)) {
+      if (diffStatsPrefetchTimeout.value) {
+        clearTimeout(diffStatsPrefetchTimeout.value);
+      }
       diffStatsPrefetchTimeout.value = setTimeout(() => {
+        diffStatsPrefetchTimeout.value = null;
         postMessage({ command: "fetchDiffStats", changeId: change.id.changeId });
       }, DIFF_STATS_PREFETCH_DELAY_MS);
     }
+    const activeTooltip = tooltip.value;
+    if (activeTooltip && activeTooltip.change.id.changeId === change.id.changeId) {
+      return;
+    }
+    if (tooltipTimeout.value) {
+      clearTimeout(tooltipTimeout.value);
+      tooltipTimeout.value = null;
+    }
+    if (activeTooltip) {
+      tooltip.value = { change, pageX, pageY };
+      return;
+    }
     tooltipTimeout.value = setTimeout(() => {
+      tooltipTimeout.value = null;
       tooltip.value = { change, pageX, pageY };
     }, TOOLTIP_DELAY_MS);
   };

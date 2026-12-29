@@ -1,4 +1,4 @@
-import { useEffect, useRef } from "preact/hooks";
+import { useLayoutEffect, useRef } from "preact/hooks";
 import { tooltip, diffStatsCache } from "../signals";
 import { createTooltipTimers } from "../hooks/tooltip-timers";
 import { CHANGE_ID_RIGHT_PADDING } from "../types";
@@ -52,17 +52,20 @@ function TooltipPills({ change }: { change: RegularChangeNode }) {
 export function Tooltip() {
   const ref = useRef<HTMLDivElement>(null);
   const state = tooltip.value;
-  const { clearHideTimer } = createTooltipTimers();
+  const { startHoverTimers, clearHideTimer, scheduleHideTooltip } = createTooltipTimers();
 
   const handleMouseEnter = () => {
     clearHideTimer();
+    if (state) {
+      startHoverTimers(state.change, state.pageX, state.pageY);
+    }
   };
 
   const handleMouseLeave = () => {
-    tooltip.value = null;
+    scheduleHideTooltip();
   };
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (!state || !ref.current) {
       return;
     }
@@ -72,44 +75,58 @@ export function Tooltip() {
     el.style.left = "-9999px";
     el.style.top = "-9999px";
 
-    const raf = requestAnimationFrame(() => {
-      const scrollY = window.scrollY || window.pageYOffset;
-      const viewportWidth = window.innerWidth;
-      const viewportHeight = window.innerHeight;
+    const scrollY = window.scrollY || window.pageYOffset;
+    const viewportWidth = window.innerWidth;
+    const viewportHeight = window.innerHeight;
 
-      const maxAllowedWidth = Math.floor(viewportWidth * 0.35);
-      el.style.maxWidth = maxAllowedWidth + "px";
+    const maxAllowedWidth = Math.floor(viewportWidth * 0.35);
+    el.style.maxWidth = maxAllowedWidth + "px";
 
-      const tooltipRect = el.getBoundingClientRect();
-      const offset = 15;
+    const tooltipRect = el.getBoundingClientRect();
+    const offset = 15;
 
-      const changeIdEl = document.querySelector(
-        `#nodes > [data-change-id="${state.change.id.changeId}"] [data-role="change-id"]`,
-      );
-      const minLeft = changeIdEl ? changeIdEl.getBoundingClientRect().right + CHANGE_ID_RIGHT_PADDING : 10;
+    const rowEl = document.querySelector(`#nodes > [data-change-id="${state.change.id.changeId}"]`);
+    const changeIdEl = rowEl?.querySelector('[data-role="change-id"]');
+    const minLeft = changeIdEl ? changeIdEl.getBoundingClientRect().right + CHANGE_ID_RIGHT_PADDING : 10;
 
-      let left;
-      if (state.pageX < viewportWidth * 0.6) {
-        left = viewportWidth - tooltipRect.width - 10;
-      } else {
-        left = minLeft;
+    let left;
+    if (state.pageX < viewportWidth * 0.6) {
+      left = viewportWidth - tooltipRect.width - 10;
+    } else {
+      left = minLeft;
+    }
+
+    const minTop = scrollY + 10;
+    const maxBottom = viewportHeight + scrollY - 10;
+    let top = state.pageY + offset;
+
+    if (top + tooltipRect.height > maxBottom) {
+      top = state.pageY - tooltipRect.height - offset;
+    }
+
+    if (top < minTop) {
+      top = minTop;
+    }
+
+    if (top + tooltipRect.height > maxBottom) {
+      top = Math.max(minTop, maxBottom - tooltipRect.height);
+    }
+
+    if (rowEl) {
+      const rowRect = rowEl.getBoundingClientRect();
+      const rowTop = rowRect.top + scrollY;
+      const rowBottom = rowRect.bottom + scrollY;
+      const minRowOverlap = 4;
+      if (top + tooltipRect.height < rowTop + minRowOverlap) {
+        top = rowTop + minRowOverlap - tooltipRect.height;
+      } else if (top > rowBottom - minRowOverlap) {
+        top = rowBottom - minRowOverlap;
       }
+      top = Math.max(minTop, Math.min(top, Math.max(minTop, maxBottom - tooltipRect.height)));
+    }
 
-      let top = state.pageY + offset;
-
-      if (top + tooltipRect.height > viewportHeight + scrollY - 10) {
-        top = state.pageY - tooltipRect.height - offset;
-      }
-
-      if (top < scrollY + 10) {
-        top = scrollY + 10;
-      }
-
-      el.style.left = left + "px";
-      el.style.top = top + "px";
-    });
-
-    return () => cancelAnimationFrame(raf);
+    el.style.left = left + "px";
+    el.style.top = top + "px";
   }, [state]);
 
   if (!state) {
