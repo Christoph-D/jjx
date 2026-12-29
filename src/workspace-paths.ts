@@ -2,7 +2,14 @@ import fs from "fs";
 import path from "path";
 import * as vscode from "vscode";
 import { remapPathSpelling, stripWindowsExtendedPathPrefix, type PathSpellingMapping } from "./utils";
+import { toFsPath } from "./uri";
 import type { RealPath, WorkspacePath } from "./types";
+
+type PathInput = string | vscode.Uri;
+
+function toFsPathInput(input: PathInput): string {
+  return typeof input === "string" ? input : toFsPath(input);
+}
 
 // Mappings between workspace folder paths as spelled by VS Code and their resolved (realpath)
 // spellings, cached per set of workspace folders. VS Code keeps the spelling a folder was
@@ -47,25 +54,27 @@ export function asRealPath(fsPath: string): RealPath {
 }
 
 /**
- * Maps a path spelled relative to a VS Code workspace folder onto its resolved (realpath)
+ * Maps a path or URI spelled relative to a VS Code workspace folder onto its resolved (realpath)
  * spelling, so it matches paths derived from the canonical repository root. Returns the input
  * unchanged when the path lives outside the workspace folders or already uses the resolved
  * spelling.
  */
-export function toRealPathSpelling(fsPath: string): RealPath {
+export function toRealPathSpelling(input: PathInput): RealPath {
+  const fsPath = toFsPathInput(input);
   return asRealPath(
     stripWindowsExtendedPathPrefix(remapPathSpelling(fsPath, workspaceFolderMappings().byWorkspacePath) ?? fsPath),
   );
 }
 
 /**
- * Resolves `fsPath` to its canonical (realpath) spelling so it can be compared against the
+ * Resolves `input` to its canonical (realpath) spelling so it can be compared against the
  * resolved paths jj reports (repository roots, file statuses).
  *
  * This is the single spell-proof resolver: no other code should combine
  * `realpathSync.native` with its own ad-hoc fallback.
  */
-export function resolveRepositoryPath(fsPath: string): RealPath {
+export function resolveRepositoryPath(input: PathInput): RealPath {
+  const fsPath = toFsPathInput(input);
   try {
     return asRealPath(stripWindowsExtendedPathPrefix(fs.realpathSync.native(fsPath)));
   } catch {
@@ -74,11 +83,12 @@ export function resolveRepositoryPath(fsPath: string): RealPath {
 }
 
 /**
- * Maps a resolved (realpath) path onto the spelling VS Code uses for the workspace folder
+ * Maps a resolved (realpath) path or URI onto the spelling VS Code uses for the workspace folder
  * containing it. Returns the input unchanged when the path lives outside the workspace folders
  * or no workspace folder resolves to it.
  */
-export function toWorkspaceSpelling(fsPath: string): WorkspacePath {
+export function toWorkspaceSpelling(input: PathInput): WorkspacePath {
+  const fsPath = toFsPathInput(input);
   return (remapPathSpelling(fsPath, workspaceFolderMappings().byRealPath) ?? fsPath) as WorkspacePath;
 }
 
@@ -86,8 +96,8 @@ export function toWorkspaceSpelling(fsPath: string): WorkspacePath {
  * Constructs a `file://` URI with the workspace folder's path spelling so it matches the URIs
  * VS Code itself uses for editors, tabs, and decorations.
  */
-export function toWorkspaceUri(fsPath: string): vscode.Uri {
-  return vscode.Uri.file(toWorkspaceSpelling(fsPath));
+export function toWorkspaceUri(input: PathInput): vscode.Uri {
+  return vscode.Uri.file(toWorkspaceSpelling(input));
 }
 
 /**

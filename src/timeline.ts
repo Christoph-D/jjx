@@ -326,9 +326,7 @@ class JJTimelineProvider implements vscode.TimelineProvider, vscode.WorkspaceTim
       repositoryRoot: repository.repositoryRoot,
       operationId: repository === repoSCM.repository ? repoSCM.operationId : undefined,
     };
-    const relativePath = toForwardSlashes(
-      repositoryRelativePath(repo.repositoryRoot, resolveRepositoryPath(toFsPath(uri))),
-    );
+    const relativePath = toForwardSlashes(repositoryRelativePath(repo.repositoryRoot, resolveRepositoryPath(uri)));
     // The same file is shown through `file://` and `jj://` editors; both share one timeline.
     const key = `${repo.repositoryRoot}\0${relativePath}`;
     const cached = this.cache.get(key);

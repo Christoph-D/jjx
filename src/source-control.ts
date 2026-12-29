@@ -328,7 +328,7 @@ export class WorkspaceSourceControlManager {
   }
 
   getRepositorySourceControlManagerFromUri(uri: vscode.Uri) {
-    return this.getRepositorySourceControlManagerFromRealPath(resolveRepositoryPath(toFsPath(uri)));
+    return this.getRepositorySourceControlManagerFromRealPath(resolveRepositoryPath(uri));
   }
 
   /**
@@ -348,7 +348,7 @@ export class WorkspaceSourceControlManager {
    * computed against the result's `repositoryRoot`.
    */
   getRepositoryFromUri(uri: vscode.Uri) {
-    return this.getRepositorySourceControlManagerFromUri(uri)?.repositoryForPath(resolveRepositoryPath(toFsPath(uri)));
+    return this.getRepositorySourceControlManagerFromUri(uri)?.repositoryForPath(resolveRepositoryPath(uri));
   }
 
   getRepositorySourceControlManagerFromResourceGroup(resourceGroup: vscode.SourceControlResourceGroup) {
@@ -574,7 +574,7 @@ class RepositorySourceControlManager {
     const repoChangedWatchEvent = filterEvent(
       anyEvent(repoWatcher.onDidCreate, repoWatcher.onDidChange, repoWatcher.onDidDelete),
       (uri) => {
-        const realFsPath = resolveRepositoryPath(uri.fsPath);
+        const realFsPath = resolveRepositoryPath(uri);
         const relativePath = path.relative(this.repositoryRoot, realFsPath);
         const segments = relativePath.split(path.sep);
         return !segments.includes(".jj") && !segments.includes(".git");

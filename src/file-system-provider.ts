@@ -86,7 +86,7 @@ export class JJFileSystemProvider implements FileSystemProvider {
         // Cached URIs may use the workspace folder's path spelling while roots are resolved.
         // Paths that no longer exist (e.g. deleted files) are re-spelled by the fallback inside
         // resolveRepositoryPath.
-        if (isDescendant(root, resolveRepositoryPath(toFsPath(uri)))) {
+        if (isDescendant(root, resolveRepositoryPath(uri))) {
           events.push({ type: FileChangeType.Changed, uri });
           break;
         }

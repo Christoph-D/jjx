@@ -499,7 +499,7 @@ export function registerPreInitCommands(state: ExtensionState): void {
     context,
     "jj.openFileInWorkingCopyResourceState",
     async (resourceState: vscode.SourceControlResourceState) => {
-      await vscode.commands.executeCommand("vscode.open", toWorkspaceUri(toFsPath(resourceState.resourceUri)), {});
+      await vscode.commands.executeCommand("vscode.open", toWorkspaceUri(resourceState.resourceUri), {});
     },
     { errorPrefix: "Failed to open file" },
   );
@@ -536,10 +536,7 @@ export function registerPreInitCommands(state: ExtensionState): void {
     if (!repo) {
       throw new Error("Repository not found");
     }
-    const relativePath = repositoryRelativePath(
-      repo.repositoryRoot,
-      toRealPathSpelling(toFsPath(resourceState.resourceUri)),
-    );
+    const relativePath = repositoryRelativePath(repo.repositoryRoot, toRealPathSpelling(resourceState.resourceUri));
     await vscode.env.clipboard.writeText(relativePath);
   });
 
@@ -551,7 +548,7 @@ export function registerPreInitCommands(state: ExtensionState): void {
       if (!uri) {
         return;
       }
-      await vscode.commands.executeCommand("vscode.open", toWorkspaceUri(toFsPath(uri)), {});
+      await vscode.commands.executeCommand("vscode.open", toWorkspaceUri(uri), {});
     },
     { errorPrefix: "Failed to open file" },
   );
@@ -562,7 +559,7 @@ export function registerPreInitCommands(state: ExtensionState): void {
     async (fileUri: vscode.Uri, fallback: { command: string; args: unknown[] }) => {
       const repoSCM = state.workspaceSCM.getRepositorySourceControlManagerFromUri(fileUri);
       const conflictedFiles = repoSCM?.status?.conflictedFiles;
-      if (conflictedFiles?.has(normalizePath(toRealPathSpelling(toFsPath(fileUri))))) {
+      if (conflictedFiles?.has(normalizePath(toRealPathSpelling(fileUri)))) {
         await vscode.commands.executeCommand("jj.openMergeEditor", fileUri);
       } else {
         await vscode.commands.executeCommand(fallback.command, ...fallback.args);
@@ -586,7 +583,7 @@ export function registerPreInitCommands(state: ExtensionState): void {
     if (!configs.length) {
       throw new Error("Merge editor not initialized");
     }
-    const fsPath = resolveRepositoryPath(toFsPath(uri));
+    const fsPath = resolveRepositoryPath(uri);
     const relativePath = repositoryRelativePath(repo.repositoryRoot, fsPath);
     const args = ["resolve", "--tool=jjx-vscode-merge", ...configs.flatMap((c) => ["--config", c])];
     if (changeId) {
@@ -648,7 +645,7 @@ export function registerInitCommands(state: ExtensionState): void {
     context,
     "jj.openFileResourceState",
     async (resourceState: vscode.SourceControlResourceState) => {
-      await vscode.commands.executeCommand("vscode.open", toWorkspaceUri(toFsPath(resourceState.resourceUri)), {
+      await vscode.commands.executeCommand("vscode.open", toWorkspaceUri(resourceState.resourceUri), {
         preserveFocus: false,
         preview: false,
         viewColumn: vscode.ViewColumn.Active,
@@ -777,7 +774,7 @@ export function registerInitCommands(state: ExtensionState): void {
 
         statuses = resourceStates.map((resourceState) => {
           const foundStatus = repositoryStatus.fileStatuses.find((status) =>
-            pathEquals(status.path, toRealPathSpelling(toFsPath(resourceState.resourceUri))),
+            pathEquals(status.path, toRealPathSpelling(resourceState.resourceUri)),
           );
           if (!foundStatus) {
             throw new Error("No file status found for the resource in the working copy change");
@@ -792,7 +789,7 @@ export function registerInitCommands(state: ExtensionState): void {
 
         statuses = resourceStates.map((resourceState) => {
           const foundStatus = show.fileStatuses.find((status) =>
-            pathEquals(status.path, toRealPathSpelling(toFsPath(resourceState.resourceUri))),
+            pathEquals(status.path, toRealPathSpelling(resourceState.resourceUri)),
           );
           if (!foundStatus) {
             throw new Error("No file status found for the resource in the parent change");
@@ -840,7 +837,7 @@ export function registerInitCommands(state: ExtensionState): void {
       await repository.squashRetryImmutable({
         fromRevs: ["@"],
         toRev: destinationParentChange.changeId.changeId,
-        filepaths: resourceStates.map((rs) => resolveRepositoryPath(toFsPath(rs.resourceUri))),
+        filepaths: resourceStates.map((rs) => resolveRepositoryPath(rs.resourceUri)),
       });
     },
     { errorPrefix: "Failed to squash" },
@@ -866,7 +863,7 @@ export function registerInitCommands(state: ExtensionState): void {
       await repository.squashRetryImmutable({
         fromRevs: [resourceGroup.id as FullChangeId | "@"],
         toRev: "@",
-        filepaths: resourceStates.map((rs) => resolveRepositoryPath(toFsPath(rs.resourceUri))),
+        filepaths: resourceStates.map((rs) => resolveRepositoryPath(rs.resourceUri)),
       });
     },
     { errorPrefix: "Failed to squash" },
@@ -1159,7 +1156,7 @@ export function registerInitCommands(state: ExtensionState): void {
       if (!scm) {
         throw new Error("Repository not found");
       }
-      const filepath = resolveRepositoryPath(toFsPath(resourceState.resourceUri));
+      const filepath = resolveRepositoryPath(resourceState.resourceUri);
       await scm.repository.fileTrack([filepath]);
       await scm.checkForUpdates(undefined, "force");
     },
@@ -1174,7 +1171,7 @@ export function registerInitCommands(state: ExtensionState): void {
       if (!scm) {
         throw new Error("Repository not found");
       }
-      const filepath = resolveRepositoryPath(toFsPath(resourceState.resourceUri));
+      const filepath = resolveRepositoryPath(resourceState.resourceUri);
       const relativePath = repositoryRelativePath(scm.repositoryRoot, filepath);
       const isDirectory = await fs.promises.stat(filepath).then(
         (stat) => stat.isDirectory(),
