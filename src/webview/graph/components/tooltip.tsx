@@ -1,7 +1,6 @@
 import { useLayoutEffect, useRef } from "preact/hooks";
 import { tooltip, diffStatsCache } from "../signals";
 import { createTooltipTimers } from "../hooks/tooltip-timers";
-import { CHANGE_ID_RIGHT_PADDING } from "../types";
 import { escapeInvisibleChars } from "../utils";
 import { BookmarkPill, RemoteBookmarkPill, RemoteTagPill, TagPill } from "./pill";
 import styles from "./tooltip.module.css";
@@ -86,15 +85,7 @@ export function Tooltip() {
     const offset = 15;
 
     const rowEl = document.querySelector(`#nodes > [data-change-id="${state.change.id.changeId}"]`);
-    const changeIdEl = rowEl?.querySelector('[data-role="change-id"]');
-    const minLeft = changeIdEl ? changeIdEl.getBoundingClientRect().right + CHANGE_ID_RIGHT_PADDING : 10;
-
-    let left;
-    if (state.pageX < viewportWidth * 0.6) {
-      left = viewportWidth - tooltipRect.width - 10;
-    } else {
-      left = minLeft;
-    }
+    const left = viewportWidth - tooltipRect.width - 10;
 
     const minTop = scrollY + 10;
     const maxBottom = viewportHeight + scrollY - 10;
