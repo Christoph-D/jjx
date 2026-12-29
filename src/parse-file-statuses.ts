@@ -45,6 +45,7 @@ export function parseFileStatuses(
         path: fullPath,
         renamedFrom: path.join(repositoryRoot, sourcePath) as RealPath,
         isConflict,
+        isSubmodule: diffFile.is_submodule === true,
       };
     } else {
       fileStatus = {
@@ -52,6 +53,7 @@ export function parseFileStatuses(
         file: path.basename(targetPath),
         path: fullPath,
         isConflict,
+        isSubmodule: diffFile.is_submodule === true,
       };
     }
     fileStatuses.push(fileStatus);

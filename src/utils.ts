@@ -1,6 +1,6 @@
 import { basename, isAbsolute, join, relative, sep } from "path";
 
-import type { ChangeId, FileStatusType, FullChangeId, NormalizedPath, RealPath } from "./types";
+import type { ChangeId, FileStatus, FileStatusType, FullChangeId, NormalizedPath, RealPath } from "./types";
 
 export function fullChangeIdFromString(value: string): FullChangeId {
   return value as FullChangeId;
@@ -68,6 +68,15 @@ export function shouldOpenWorkingCopyRightSide(
 
 export function formatAtRevTitle(baseName: string, rev: string): string {
   return `${baseName} (${rev})`;
+}
+
+/**
+ * The file name shown in tooltips: the base name of `file`, followed by ` (submodule)` for a git
+ * submodule (gitlink) entry, whose contents cannot be shown or diffed like a file's.
+ */
+export function fileDisplayName(fileStatus: Pick<FileStatus, "file" | "isSubmodule">): string {
+  const name = basename(fileStatus.file);
+  return fileStatus.isSubmodule ? `${name} (submodule)` : name;
 }
 
 export function formatChangeIdShort(changeId: ChangeId): string {

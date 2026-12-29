@@ -8,6 +8,7 @@ import { logger } from "./logger";
 import { anyEvent, filterEvent } from "./vscode-utils";
 import {
   descriptionFirstLine,
+  fileDisplayName,
   formatAtRevTitle,
   formatChangeIdShort,
   formatDiffTitle,
@@ -1083,26 +1084,33 @@ function buildResourceStates(
             ...(uriFileStatus.renamedFrom ? { renamedFrom: uriFileStatus.renamedFrom } : {}),
           });
     const afterUri = changeId ? toJJUri(vscode.Uri.file(uriFileStatus.path), { rev: changeId }) : workingCopyUri;
+    // A git submodule (gitlink) entry has no file content to show, so clicking it explains that
+    // instead of opening a (blank) diff, and its context value hides the file quick actions
+    // (see the `scm/resourceState/context` menu `when` clauses in package.json).
+    const isSubmodule = uriFileStatus.isSubmodule === true;
+    const statusContextValue = `status-${uriFileStatus.type.toLowerCase()}`;
     return {
       resourceUri: afterUri,
       // Encodes the file status so menu `when` clauses in package.json can target e.g.
       // deleted files, which cannot be opened at the change's own revision.
-      contextValue: `status-${uriFileStatus.type.toLowerCase()}`,
+      contextValue: isSubmodule ? `${statusContextValue} submodule` : statusContextValue,
       decorations: {
         strikeThrough: uriFileStatus.type === "D",
-        tooltip: path.basename(uriFileStatus.file),
+        tooltip: fileDisplayName(uriFileStatus),
       },
-      command: getResourceStateCommand(
-        uriFileStatus,
-        beforeUri,
-        afterUri,
-        toRev,
-        fileClickAction,
-        workingCopyUri,
-        isConflicted,
-        changeId,
-        isWorkingCopyConflicted,
-      ),
+      command: isSubmodule
+        ? { title: "View Submodule Diff", command: "jj.showSubmoduleDiffUnavailable" }
+        : getResourceStateCommand(
+            uriFileStatus,
+            beforeUri,
+            afterUri,
+            toRev,
+            fileClickAction,
+            workingCopyUri,
+            isConflicted,
+            changeId,
+            isWorkingCopyConflicted,
+          ),
     };
   });
 }

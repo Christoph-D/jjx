@@ -51,6 +51,8 @@ export type FileStatus = {
   // also has a regular diff entry (e.g. in merges). Synthesized conflict
   // ("X") entries always carry this flag.
   isConflict?: boolean;
+  // True for a git submodule (gitlink) entry, which jj lists like a file but cannot show or diff.
+  isSubmodule?: boolean;
 };
 
 export interface Change {
@@ -124,6 +126,7 @@ export interface DiffFileEntry {
   source_path: string;
   target_path: string;
   is_conflict: boolean;
+  is_submodule?: boolean;
 }
 
 export interface LogEntry {

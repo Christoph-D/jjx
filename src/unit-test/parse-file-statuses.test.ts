@@ -8,12 +8,16 @@ import type { DiffFileEntry, RealPath } from "../types";
 const repoRoot = (process.platform === "win32" ? "C:\\repo" : "/repo") as RealPath;
 
 function diffFile(partial: Partial<DiffFileEntry> & Pick<DiffFileEntry, "status_char" | "target_path">): DiffFileEntry {
-  return {
+  const entry: DiffFileEntry = {
     status_char: partial.status_char,
     source_path: partial.source_path ?? partial.target_path,
     target_path: partial.target_path,
     is_conflict: partial.is_conflict ?? false,
   };
+  if (partial.is_submodule !== undefined) {
+    entry.is_submodule = partial.is_submodule;
+  }
+  return entry;
 }
 
 describe("parseFileStatuses Test Suite", () => {
@@ -113,6 +117,50 @@ describe("parseFileStatuses Test Suite", () => {
     const { fileStatuses, conflictedFiles } = parseFileStatuses([], undefined, repoRoot);
     assert.equal(fileStatuses.length, 0);
     assert.equal(conflictedFiles.size, 0);
+  });
+
+  it("flags git submodule entries", () => {
+    const { fileStatuses } = parseFileStatuses(
+      [
+        diffFile({ status_char: "M", target_path: "child", is_submodule: true }),
+        diffFile({ status_char: "D", target_path: "child", is_submodule: true }),
+        diffFile({ status_char: "A", target_path: "child", is_submodule: true }),
+        diffFile({ status_char: "R", source_path: "old", target_path: "new", is_submodule: true }),
+      ],
+      undefined,
+      repoRoot,
+    );
+
+    assert.deepEqual(
+      fileStatuses.map((f) => f.type),
+      ["M", "D", "A", "R"],
+    );
+    for (const f of fileStatuses) {
+      assert.equal(f.isSubmodule, true);
+    }
+    assert.equal(fileStatuses[0].file, "child");
+    assert.equal(fileStatuses[3].renamedFrom, path.join(repoRoot, "old"));
+  });
+
+  it("does not flag regular files, whether is_submodule is false or absent", () => {
+    const { fileStatuses } = parseFileStatuses(
+      [
+        diffFile({ status_char: "M", target_path: "a.txt", is_submodule: false }),
+        diffFile({ status_char: "M", target_path: "b.txt" }),
+        diffFile({ status_char: "R", source_path: "old.ts", target_path: "c.ts" }),
+      ],
+      undefined,
+      repoRoot,
+    );
+
+    assert.equal(fileStatuses.length, 3);
+    assert.deepEqual(
+      fileStatuses.map((f) => f.isSubmodule),
+      [false, false, false],
+    );
+    // The submodule flag never changes how the path or rename source is derived.
+    assert.equal(path.relative(repoRoot, fileStatuses[0].path), path.normalize("a.txt"));
+    assert.equal(fileStatuses[2].renamedFrom, path.join(repoRoot, "old.ts"));
   });
 });
 

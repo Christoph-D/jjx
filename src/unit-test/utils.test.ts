@@ -1,11 +1,13 @@
 /* eslint-disable @typescript-eslint/no-floating-promises */
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
+import path from "node:path";
 import {
   decodeFileText,
   descriptionFirstLine,
   filepathToFileset,
   filepathToRootFileset,
+  fileDisplayName,
   formatAtRevTitle,
   formatChangeIdShort,
   formatChangeIdShortStandalone,
@@ -140,6 +142,18 @@ describe("shouldOpenWorkingCopyRightSide Test Suite", () => {
 describe("formatAtRevTitle Test Suite", () => {
   it("formats an at-revision file title", () => {
     assert.equal(formatAtRevTitle("atrev.ts", "rev-a"), "atrev.ts (rev-a)");
+  });
+});
+
+describe("fileDisplayName Test Suite", () => {
+  it("returns the base name of a regular file", () => {
+    assert.equal(fileDisplayName({ file: "child" }), "child");
+    assert.equal(fileDisplayName({ file: "a.txt", isSubmodule: false }), "a.txt");
+    assert.equal(fileDisplayName({ file: path.normalize("dir/inner.txt") }), "inner.txt");
+  });
+
+  it("marks a git submodule entry", () => {
+    assert.equal(fileDisplayName({ file: "child", isSubmodule: true }), "child (submodule)");
   });
 });
 

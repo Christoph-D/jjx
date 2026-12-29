@@ -110,6 +110,12 @@ const DIFF_FILE_ENTRY_FIELDS: TemplateFields = {
   source_path: { type: "string", expr: "entry.source().path().display()" },
   target_path: { type: "string", expr: "entry.target().path().display()" },
   is_conflict: { type: "boolean", expr: "entry.target().conflict()" },
+  // jj lists a git submodule (gitlink) like a file, but it cannot be shown or diffed like one.
+  // An added submodule has no source side and a removed one no target side, so both are checked.
+  is_submodule: {
+    type: "boolean",
+    expr: 'entry.source().file_type() == "git-submodule" || entry.target().file_type() == "git-submodule"',
+  },
 };
 
 const SHOW_ENTRY_FIELDS: TemplateFields = {

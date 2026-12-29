@@ -5,7 +5,10 @@ import {
   generateTemplate,
   TemplateFields,
   LOG_TEMPLATE,
+  SHOW_TEMPLATE,
+  STATUS_TEMPLATE,
   buildLogTemplate,
+  buildDetailsTemplate,
   buildOperationTemplate,
   buildFileLogTemplate,
   CONFLICTED_FILES_TEMPLATE,
@@ -196,6 +199,24 @@ describe("TemplateBuilder Test Suite", () => {
     assert.ok(result.includes("f.path().display()"));
   });
 
+  it("every template listing diff files flags git submodules via file_type() on both sides", () => {
+    const isSubmoduleFragment =
+      '\\"is_submodule\\": " ++ ' +
+      'if(entry.source().file_type() == "git-submodule" || entry.target().file_type() == "git-submodule", "true", "false")';
+    const templates: [string, string][] = [
+      ["SHOW_TEMPLATE", SHOW_TEMPLATE],
+      ["STATUS_TEMPLATE", STATUS_TEMPLATE],
+      ["buildLogTemplate({ includeFiles: true })", buildLogTemplate({ includeFiles: true })],
+      ["buildDetailsTemplate()", buildDetailsTemplate()],
+      ["buildFileLogTemplate()", buildFileLogTemplate("child")],
+    ];
+    for (const [name, template] of templates) {
+      assert.ok(template.includes(isSubmoduleFragment), `${name} emits the is_submodule diff entry key`);
+    }
+    assert.ok(!buildLogTemplate().includes("is_submodule"), "no diff data unless files are included");
+    assert.ok(!buildLogTemplate().includes("file_type()"), "no submodule lookup unless files are included");
+  });
+
   it("CONFLICTED_FILES_TEMPLATE emits only the conflicted_files array", () => {
     assert.strictEqual(
       CONFLICTED_FILES_TEMPLATE,
@@ -307,7 +328,7 @@ describe("TemplateBuilder Test Suite", () => {
       ),
       "diff entries are filtered to the file by jj",
     );
-    for (const key of ["status_char", "source_path", "target_path", "is_conflict"]) {
+    for (const key of ["status_char", "source_path", "target_path", "is_conflict", "is_submodule"]) {
       assert.ok(result.includes(`\\"${key}\\": `), `diff entry key '${key}' is emitted`);
     }
   });

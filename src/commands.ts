@@ -571,6 +571,12 @@ export function registerPreInitCommands(state: ExtensionState): void {
     { errorPrefix: "Failed to open file" },
   );
 
+  // The click command of git submodule (gitlink) rows in the SCM view: jj cannot show or diff a
+  // submodule's contents like a file's, so explain that instead of opening a blank editor.
+  registerCommand(context, "jj.showSubmoduleDiffUnavailable", async () => {
+    await vscode.window.showInformationMessage("Submodule diff unavailable");
+  });
+
   registerCommand(context, "jj.openMergeEditor", async (uri: vscode.Uri, changeId?: FullChangeId | "@") => {
     const repo = state.workspaceSCM.getRepositoryFromUri(uri);
     if (!repo) {
