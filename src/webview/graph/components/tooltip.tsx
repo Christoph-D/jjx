@@ -1,5 +1,5 @@
 import { useLayoutEffect, useRef } from "preact/hooks";
-import { tooltip, diffStatsCache } from "../signals";
+import { tooltip, diffStatsCache, postMessage } from "../signals";
 import { createTooltipTimers } from "../hooks/tooltip-timers";
 import { escapeInvisibleChars } from "../utils";
 import { BookmarkPill, RemoteBookmarkPill, RemoteTagPill, TagPill } from "./pill";
@@ -129,12 +129,21 @@ export function Tooltip() {
 
   return (
     <div id="tooltip" class={styles.tooltip} ref={ref} onMouseEnter={handleMouseEnter} onMouseLeave={handleMouseLeave}>
-      {(change.authorName || change.authorEmail || change.authorTimestamp) && (
-        <div class={styles.tooltipHeader}>
+      <div class={styles.tooltipHeader}>
+        <button
+          class={styles.tooltipDetailButton}
+          type="button"
+          title="Show Details of This Change"
+          aria-label="Show Details of This Change"
+          onClick={() => postMessage({ command: "showChangeDetails", changeId: change.id.changeId })}
+        >
+          <i class="codicon codicon-info" aria-hidden="true"></i>
+        </button>
+        <div class={styles.tooltipAuthorInfo}>
           {change.authorName && <div class={styles.tooltipAuthor}>{change.authorName}</div>}
           {change.authorEmail && <div class={styles.tooltipEmail}>{change.authorEmail}</div>}
         </div>
-      )}
+      </div>
       {change.authorTimestamp && <div class={styles.tooltipTimestamp}>{change.authorTimestamp}</div>}
       <TooltipPills change={change} />
       {stats ? (

@@ -15,7 +15,37 @@
 }
 
 .tooltipHeader {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
   margin-bottom: 4px;
+}
+
+.tooltipDetailButton {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 16px;
+  height: 16px;
+  padding: 0;
+  border: none;
+  border-radius: 3px;
+  background: transparent;
+  color: var(--vscode-icon-foreground);
+  cursor: pointer;
+  flex-shrink: 0;
+}
+
+.tooltipDetailButton:hover {
+  background-color: var(--vscode-toolbar-hoverBackground);
+}
+
+.tooltipDetailButton .codicon {
+  font-size: 14px;
+}
+
+.tooltipAuthorInfo {
+  min-width: 0;
 }
 
 .tooltipAuthor {
