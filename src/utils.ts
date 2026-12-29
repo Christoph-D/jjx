@@ -71,12 +71,12 @@ export function formatAtRevTitle(baseName: string, rev: string): string {
 }
 
 /**
- * The file name shown in tooltips: the base name of `file`, followed by ` (submodule)` for a git
- * submodule (gitlink) entry, whose contents cannot be shown or diffed like a file's.
+ * The extra information VS Code appends to the full path in tooltips: `(submodule)` for a git
+ * submodule (gitlink) entry, whose contents cannot be shown or diffed like a file's, and nothing
+ * for regular files so the tooltip does not repeat the file name.
  */
-export function fileDisplayName(fileStatus: Pick<FileStatus, "file" | "isSubmodule">): string {
-  const name = basename(fileStatus.file);
-  return fileStatus.isSubmodule ? `${name} (submodule)` : name;
+export function fileTooltip(fileStatus: Pick<FileStatus, "isSubmodule">): string | undefined {
+  return fileStatus.isSubmodule ? "(submodule)" : undefined;
 }
 
 export function formatChangeIdShort(changeId: ChangeId): string {

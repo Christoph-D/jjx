@@ -8,7 +8,7 @@ import { logger } from "./logger";
 import { anyEvent, filterEvent } from "./vscode-utils";
 import {
   descriptionFirstLine,
-  fileDisplayName,
+  fileTooltip,
   formatAtRevTitle,
   formatChangeIdShort,
   formatDiffTitle,
@@ -1096,7 +1096,7 @@ function buildResourceStates(
       contextValue: isSubmodule ? `${statusContextValue} submodule` : statusContextValue,
       decorations: {
         strikeThrough: uriFileStatus.type === "D",
-        tooltip: fileDisplayName(uriFileStatus),
+        tooltip: fileTooltip(uriFileStatus),
       },
       command: isSubmodule
         ? { title: "View Submodule Diff", command: "jj.showSubmoduleDiffUnavailable" }
@@ -1122,7 +1122,7 @@ function buildUntrackedResourceStates(fileStatuses: FileStatus[]): vscode.Source
     return {
       resourceUri: fileUri,
       decorations: {
-        tooltip: "Untracked",
+        tooltip: "(untracked)",
       },
       command: {
         title: "Open File",
@@ -1159,7 +1159,7 @@ function buildComparisonDiffResourceStates(
     const resourceUri = makeSideUri("right");
     const decorations = {
       strikeThrough: fileStatus.type === "D",
-      tooltip: fileDisplayName(fileStatus),
+      tooltip: fileTooltip(fileStatus),
     };
     // A git submodule (gitlink) entry has no file content to show, so clicking it explains that
     // instead of opening a (blank) diff. As in buildResourceStates, the context value carries the

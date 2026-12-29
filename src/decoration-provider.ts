@@ -1,7 +1,7 @@
 import { FileDecorationProvider, FileDecoration, Uri, EventEmitter, Event, ThemeColor } from "vscode";
 import { ChangeId, FileStatus, FileStatusType, NormalizedPath, type RealPath } from "./types";
 import { resolveRev, toJJUri, getParams, type JJUriParams } from "./uri";
-import { normalizePath, fileDisplayName } from "./utils";
+import { normalizePath, fileTooltip } from "./utils";
 import { asRealPath, toRealPathSpelling, toWorkspaceSpelling } from "./workspace-paths";
 
 /**
@@ -84,7 +84,7 @@ export class JJDecorationProvider implements FileDecorationProvider {
         newKeys.add(key);
         this.decorations.set(key, {
           badge: fileStatus.type,
-          tooltip: fileDisplayName(fileStatus),
+          tooltip: fileTooltip(fileStatus),
           color: colorOfType(fileStatus.type),
         });
       }
@@ -121,7 +121,7 @@ export class JJDecorationProvider implements FileDecorationProvider {
       newKeys.add(key);
       this.decorations.set(key, {
         badge: fileStatus.type,
-        tooltip: fileStatus.file,
+        tooltip: "(untracked)",
         color: colorOfType(fileStatus.type),
       });
     }

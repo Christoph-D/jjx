@@ -102,10 +102,10 @@ test("git submodule entries are marked and offer no file actions", async ({
   const childItem = scmView.getByRole("treeitem", { name: /^child/ });
   const readmeItem = scmView.getByRole("treeitem", { name: /^README\.md/ });
   await expect(childItem).toHaveCount(1);
-  await expect(childItem).toHaveAttribute("aria-label", "child, child (submodule)");
-  await expect(childItem.locator(".resource")).toHaveAttribute("data-tooltip", "child (submodule)");
+  await expect(childItem).toHaveAttribute("aria-label", "child, (submodule)");
+  await expect(childItem.locator(".resource")).toHaveAttribute("data-tooltip", "(submodule)");
   await expect(readmeItem).toHaveCount(1);
-  await expect(readmeItem.locator(".resource")).toHaveAttribute("data-tooltip", "README.md");
+  await expect(readmeItem.locator(".resource")).toHaveAttribute("data-tooltip", "");
 
   await test.step("hovering the row offers no file actions, but keeps the tree-level ones", async () => {
     await childItem.hover();
@@ -195,8 +195,8 @@ test("git submodule entries in the Diff and Interdiff sections are marked and op
   };
 
   const checkSubmoduleRow = async (row: Locator) => {
-    await expect(row).toHaveAttribute("aria-label", "child, child (submodule)");
-    await expect(row.locator(".resource")).toHaveAttribute("data-tooltip", "child (submodule)");
+    await expect(row).toHaveAttribute("aria-label", "child, (submodule)");
+    await expect(row.locator(".resource")).toHaveAttribute("data-tooltip", "(submodule)");
     await checkContextMenu(row);
   };
 
@@ -214,7 +214,7 @@ test("git submodule entries in the Diff and Interdiff sections are marked and op
     await checkSubmoduleClick(childItems.last());
 
     // A regular file keeps its plain row.
-    await expect(readmeItems.last().locator(".resource")).toHaveAttribute("data-tooltip", "README.md");
+    await expect(readmeItems.last().locator(".resource")).toHaveAttribute("data-tooltip", "");
   });
 
   await test.step("the Interdiff section does too", async () => {
@@ -235,7 +235,7 @@ test("git submodule entries in the Diff and Interdiff sections are marked and op
   });
 
   await test.step("regular files in the sections keep their plain rows and open a diff", async () => {
-    await expect(readmeItems.last().locator(".resource")).toHaveAttribute("data-tooltip", "README.md");
+    await expect(readmeItems.last().locator(".resource")).toHaveAttribute("data-tooltip", "");
 
     const diffEditor = workbox.locator(".editor-instance");
     const checkRegularFile = async (row: Locator) => {

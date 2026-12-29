@@ -1,13 +1,12 @@
 /* eslint-disable @typescript-eslint/no-floating-promises */
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
-import path from "node:path";
 import {
   decodeFileText,
   descriptionFirstLine,
   filepathToFileset,
   filepathToRootFileset,
-  fileDisplayName,
+  fileTooltip,
   formatAtRevTitle,
   formatChangeIdShort,
   formatChangeIdShortStandalone,
@@ -145,15 +144,14 @@ describe("formatAtRevTitle Test Suite", () => {
   });
 });
 
-describe("fileDisplayName Test Suite", () => {
-  it("returns the base name of a regular file", () => {
-    assert.equal(fileDisplayName({ file: "child" }), "child");
-    assert.equal(fileDisplayName({ file: "a.txt", isSubmodule: false }), "a.txt");
-    assert.equal(fileDisplayName({ file: path.normalize("dir/inner.txt") }), "inner.txt");
+describe("fileTooltip Test Suite", () => {
+  it("adds no extra information for regular files", () => {
+    assert.equal(fileTooltip({}), undefined);
+    assert.equal(fileTooltip({ isSubmodule: false }), undefined);
   });
 
   it("marks a git submodule entry", () => {
-    assert.equal(fileDisplayName({ file: "child", isSubmodule: true }), "child (submodule)");
+    assert.equal(fileTooltip({ isSubmodule: true }), "(submodule)");
   });
 });
 
