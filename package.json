@@ -509,12 +509,12 @@
         {
           "command": "jj.operationRevert",
           "when": "view == jjOperationLog",
-          "group": "inline"
+          "group": "inline@1"
         },
         {
           "command": "jj.operationRestore",
           "when": "view == jjOperationLog",
-          "group": "inline"
+          "group": "inline@2"
         }
       ],
       "timeline/item/context": [
@@ -570,37 +570,37 @@
         {
           "command": "jj.squashToParentResourceGroup",
           "when": "scmProvider == jj && scmResourceGroup == @ && jj.jjBinaryFound",
-          "group": "inline"
+          "group": "inline@5"
         },
         {
           "command": "jj.squashToWorkingCopyResourceGroup",
           "when": "scmProvider == jj && scmResourceGroup != @ && scmResourceGroup != selected && scmResourceGroup != diff && scmResourceGroup != interdiff && scmResourceGroup != untracked && jj.jjBinaryFound",
-          "group": "inline"
+          "group": "inline@5"
         },
         {
           "command": "jj.restoreResourceGroup",
           "when": "scmProvider == jj && scmResourceGroup != selected && scmResourceGroup != diff && scmResourceGroup != interdiff && scmResourceGroup != untracked && jj.jjBinaryFound",
-          "group": "inline"
+          "group": "inline@4"
         },
         {
           "command": "jj.editResourceGroup",
           "when": "scmProvider == jj && scmResourceGroup != @ && scmResourceGroup != diff && scmResourceGroup != interdiff && scmResourceGroup != untracked && jj.jjBinaryFound",
-          "group": "inline"
+          "group": "inline@1"
         },
         {
           "command": "jj.describe",
           "when": "scmProvider == jj && scmResourceGroup != diff && scmResourceGroup != interdiff && scmResourceGroup != untracked && jj.jjBinaryFound",
-          "group": "inline"
+          "group": "inline@2"
         },
         {
           "command": "jj.viewInterdiff",
           "when": "scmProvider == jj && scmResourceGroup == diff && jj.jjBinaryFound",
-          "group": "inline"
+          "group": "inline@1"
         },
         {
           "command": "jj.viewRegularDiff",
           "when": "scmProvider == jj && scmResourceGroup == interdiff && jj.jjBinaryFound",
-          "group": "inline"
+          "group": "inline@1"
         },
         {
           "command": "jj.trackAllUntrackedFiles",
