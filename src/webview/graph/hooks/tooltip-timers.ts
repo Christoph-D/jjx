@@ -44,7 +44,9 @@ export function createTooltipTimers() {
   };
 
   const scheduleHideTooltip = () => {
+    clearHideTimer();
     tooltipHideTimeout.value = setTimeout(() => {
+      tooltipHideTimeout.value = null;
       tooltip.value = null;
     }, TOOLTIP_HIDE_DELAY_MS);
   };

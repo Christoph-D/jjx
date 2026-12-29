@@ -114,12 +114,15 @@ export function ChangeNodeRow({ change, index, nodeData, changeIdRef, compact, s
   };
 
   const tryStartTooltip = (e: MouseEvent) => {
-    clearHideTimer();
     if (isDragging.value || isAnyMenuOpen() || !showTooltips.value) {
+      scheduleHideTooltip();
       return;
     }
     if (shouldShowTooltip(change) && isOverTooltipTarget(e)) {
+      clearHideTimer();
       startHoverTimers(change, e.pageX, e.pageY);
+    } else {
+      scheduleHideTooltip();
     }
   };
 
