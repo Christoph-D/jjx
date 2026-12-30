@@ -100,7 +100,8 @@ export class JJGraphWebview implements vscode.WebviewViewProvider {
 
   public async resolveWebviewView(webviewView: vscode.WebviewView): Promise<void> {
     this.panel = webviewView;
-    this.panel.title = this.repository ? `JJ Graph (${path.basename(this.repository.repositoryRoot)})` : "JJ Graph";
+    this.panel.title = "JJ Graph";
+    this.panel.description = this.repository ? path.basename(this.repository.repositoryRoot) : undefined;
 
     webviewView.webview.options = {
       enableScripts: true,
@@ -868,7 +869,7 @@ export class JJGraphWebview implements vscode.WebviewViewProvider {
     const prevRoot = this.repository?.repositoryRoot;
     this.repository = repo;
     if (this.panel) {
-      this.panel.title = `JJ Graph (${path.basename(this.repository.repositoryRoot)})`;
+      this.panel.description = path.basename(this.repository.repositoryRoot);
     }
     if (prevRoot !== repo.repositoryRoot) {
       await this.refresh();

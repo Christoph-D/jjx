@@ -15,13 +15,14 @@ export class OperationLogManager {
       treeDataProvider: operationLogTreeDataProvider,
     });
     const repoRoot = operationLogTreeDataProvider.getSelectedRepo()?.repositoryRoot;
-    this.operationLogTreeView.title = `Operation Log${repoRoot ? ` (${path.basename(repoRoot)})` : ""}`;
+    this.operationLogTreeView.title = "JJ Operation Log";
+    this.operationLogTreeView.description = repoRoot ? path.basename(repoRoot) : undefined;
     this.subscriptions.push(this.operationLogTreeView);
   }
 
   async setSelectedRepo(repo: JJRepository) {
     await this.operationLogTreeDataProvider.setSelectedRepo(repo);
-    this.operationLogTreeView.title = `Operation Log (${path.basename(repo.repositoryRoot)})`;
+    this.operationLogTreeView.description = path.basename(repo.repositoryRoot);
   }
 
   async refresh(options: RefreshOptions = {}) {

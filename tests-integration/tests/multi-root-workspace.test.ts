@@ -91,8 +91,8 @@ test("multi-root workspace exposes both repos and follows the active editor's re
 
   await test.step("initial selection defaults to the first workspace folder", async () => {
     await expect(graphFrame.getByText("alpha commit one")).toBeVisible();
-    await expect(graphPaneHeader(scmView).locator("h3.title")).toHaveText(/repo-alpha/);
-    await expect(opLogPaneHeader(scmView).locator("h3.title")).toHaveText(/repo-alpha/);
+    await expect(graphPaneHeader(scmView).locator(".description")).toHaveText("repo-alpha");
+    await expect(opLogPaneHeader(scmView).locator(".description")).toHaveText("repo-alpha");
   });
 
   await test.step("graph view repo picker lists and switches repositories", async () => {
@@ -106,7 +106,7 @@ test("multi-root workspace exposes both repos and follows the active editor's re
     await graphPicker.getByRole("option", { name: /repo-beta/ }).click();
     await expect(graphFrame.getByText("beta commit one")).toBeVisible();
     await expect(graphFrame.getByText("alpha commit one")).toHaveCount(0);
-    await expect(graphPaneHeader(scmView).locator("h3.title")).toHaveText(/repo-beta/);
+    await expect(graphPaneHeader(scmView).locator(".description")).toHaveText("repo-beta");
   });
 
   await test.step("operation log view repo picker lists and switches repositories", async () => {
@@ -118,7 +118,7 @@ test("multi-root workspace exposes both repos and follows the active editor's re
     await opLogPicker.getByRole("option", { name: /repo-alpha/ }).click();
 
     // The operation log refreshes to show the other repository's history.
-    await expect(opLogPaneHeader(scmView).locator("h3.title")).toHaveText(/repo-alpha/);
+    await expect(opLogPaneHeader(scmView).locator(".description")).toHaveText("repo-alpha");
     await expect(opLog.locator('[role="treeitem"]').filter({ hasText: "alpha commit one" }).first()).toBeVisible();
     await expect(opLog.locator('[role="treeitem"]').filter({ hasText: "beta commit one" })).toHaveCount(0);
   });
@@ -142,16 +142,16 @@ test("multi-root workspace exposes both repos and follows the active editor's re
   await test.step("graph and operation log follow the active editor's repository", async () => {
     // Opening a file from repo-beta switches the selected repository.
     await openFileViaQuickOpen(workbox, "beta.txt");
-    await expect(graphPaneHeader(scmView).locator("h3.title")).toHaveText(/repo-beta/);
-    await expect(opLogPaneHeader(scmView).locator("h3.title")).toHaveText(/repo-beta/);
+    await expect(graphPaneHeader(scmView).locator(".description")).toHaveText("repo-beta");
+    await expect(opLogPaneHeader(scmView).locator(".description")).toHaveText("repo-beta");
     await expect(graphFrame.getByText("beta commit one")).toBeVisible();
     await expect(graphFrame.getByText("alpha commit one")).toHaveCount(0);
     await expect(opLog.locator('[role="treeitem"]').filter({ hasText: "beta commit one" }).first()).toBeVisible();
 
     // Opening a file from repo-alpha switches it back.
     await openFileViaQuickOpen(workbox, "alpha.txt");
-    await expect(graphPaneHeader(scmView).locator("h3.title")).toHaveText(/repo-alpha/);
-    await expect(opLogPaneHeader(scmView).locator("h3.title")).toHaveText(/repo-alpha/);
+    await expect(graphPaneHeader(scmView).locator(".description")).toHaveText("repo-alpha");
+    await expect(opLogPaneHeader(scmView).locator(".description")).toHaveText("repo-alpha");
     await expect(graphFrame.getByText("alpha commit one")).toBeVisible();
     await expect(graphFrame.getByText("beta commit one")).toHaveCount(0);
   });
