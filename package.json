@@ -474,12 +474,12 @@
         },
         {
           "command": "jj.toggleElideImmutableCommits.show",
-          "when": "view == jjGraphWebview && jjGraphView.elidingActive",
+          "when": "view == jjGraphWebview && jjGraphView.elidingActive && !jjGraphView.hasLocalElisionExpansion",
           "group": "navigation@7"
         },
         {
           "command": "jj.toggleElideImmutableCommits.elide",
-          "when": "view == jjGraphWebview && !jjGraphView.elidingActive",
+          "when": "view == jjGraphWebview && (!jjGraphView.elidingActive || jjGraphView.hasLocalElisionExpansion)",
           "group": "navigation@7"
         },
         {

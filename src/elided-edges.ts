@@ -14,6 +14,11 @@ interface SyntheticNode {
   id: string;
   targetId: string;
   edgeType: GraphEdgeType;
+  hiddenIds?: string[];
+}
+
+export interface SyntheticNodeInfo {
+  hiddenIds: string[];
 }
 
 function getUniqueEntryId(entry: LogEntry): string {
@@ -35,6 +40,7 @@ function buildAncestryInfo(
   entries: LogEntry[],
   elideImmutableCommits: boolean,
   immutableParentDepth: number,
+  revealedIds?: ReadonlySet<string>,
 ): AncestryInfo {
   const visibleIds = new Set<string>();
   const parentMap = new Map<string, string[]>();
@@ -63,6 +69,14 @@ function buildAncestryInfo(
 
     if (isVisible) {
       visibleIds.add(id);
+    }
+  }
+
+  if (revealedIds) {
+    for (const id of revealedIds) {
+      if (allEntryIds.has(id)) {
+        visibleIds.add(id);
+      }
     }
   }
 
@@ -129,6 +143,7 @@ function buildAncestryInfo(
 interface ClassifyEdgesOptions {
   elideImmutableCommits?: boolean;
   elidedVisibleImmutableParents?: number;
+  revealedIds?: ReadonlySet<string>;
 }
 
 export function classifyEdges(
@@ -147,6 +162,7 @@ export function classifyEdges(
     entries,
     elideImmutableCommits,
     immutableParentDepth,
+    options?.revealedIds,
   );
 
   const externalEdgesCache = new Map<string, ClassifiedEdge[]>();
@@ -422,12 +438,109 @@ function syntheticNodeId(sourceId: string, targetId: string): string {
   return `~${sourceId}~${targetId}`;
 }
 
+function buildParentMap(entries: LogEntry[]): Map<string, string[]> {
+  const parentMap = new Map<string, string[]>();
+  for (const entry of entries) {
+    parentMap.set(getUniqueEntryId(entry), entry.parents.map(getParentUniqueId));
+  }
+  return parentMap;
+}
+
+function collectHiddenAncestry(
+  startId: string,
+  visibleIds: ReadonlySet<string>,
+  parentMap: ReadonlyMap<string, string[]>,
+): string[] {
+  if (visibleIds.has(startId) || !parentMap.has(startId)) {
+    return [];
+  }
+  const result = new Set<string>();
+  const stack = [startId];
+  while (stack.length > 0) {
+    const id = stack.pop()!;
+    if (result.has(id) || visibleIds.has(id) || !parentMap.has(id)) {
+      continue;
+    }
+    result.add(id);
+    for (const parent of parentMap.get(id) ?? []) {
+      if (!visibleIds.has(parent)) {
+        stack.push(parent);
+      }
+    }
+  }
+  return [...result];
+}
+
+function collectHiddenBetween(
+  sourceId: string,
+  targetId: string,
+  visibleIds: ReadonlySet<string>,
+  parentMap: ReadonlyMap<string, string[]>,
+): string[] {
+  const reachMemo = new Map<string, boolean>();
+  const visiting = new Set<string>();
+  const reachesTarget = (id: string): boolean => {
+    if (id === targetId) {
+      return true;
+    }
+    if (visibleIds.has(id)) {
+      return false;
+    }
+    const memo = reachMemo.get(id);
+    if (memo !== undefined) {
+      return memo;
+    }
+    const parents = parentMap.get(id);
+    if (!parents) {
+      reachMemo.set(id, false);
+      return false;
+    }
+    if (visiting.has(id)) {
+      return false;
+    }
+    visiting.add(id);
+    let reaches = false;
+    for (const parent of parents) {
+      if (parent === targetId || (!visibleIds.has(parent) && reachesTarget(parent))) {
+        reaches = true;
+        break;
+      }
+    }
+    visiting.delete(id);
+    reachMemo.set(id, reaches);
+    return reaches;
+  };
+
+  const result = new Set<string>();
+  const visit = (id: string) => {
+    if (result.has(id) || visibleIds.has(id) || !reachesTarget(id)) {
+      return;
+    }
+    result.add(id);
+    for (const parent of parentMap.get(id) ?? []) {
+      if (parent !== targetId && !visibleIds.has(parent)) {
+        visit(parent);
+      }
+    }
+  };
+
+  for (const parent of parentMap.get(sourceId) ?? []) {
+    if (!visibleIds.has(parent)) {
+      visit(parent);
+    }
+  }
+  return [...result];
+}
+
 export function insertSyntheticNodes(
   entries: LogEntry[],
   edges: Map<string, ClassifiedEdge[]>,
   visibleIds: Set<string>,
   reachableVisibleFrom: Map<string, string>,
+  syntheticInfo?: Map<string, SyntheticNodeInfo>,
 ): LogEntry[] {
+  syntheticInfo?.clear();
+  const parentMap = buildParentMap(entries);
   const syntheticNodes = new Map<string, SyntheticNode>();
   for (const [id, classifiedEdges] of edges.entries()) {
     if (!visibleIds.has(id)) {
@@ -441,6 +554,7 @@ export function insertSyntheticNodes(
           id: synthId,
           targetId: reachableVisible || edge.targetId,
           edgeType: reachableVisible ? "indirect" : "missing",
+          hiddenIds: collectHiddenAncestry(edge.targetId, visibleIds, parentMap),
         });
       }
     }
@@ -492,6 +606,7 @@ export function insertSyntheticNodes(
           id: syntheticNodeId(entryId, edge.targetId),
           targetId: edge.targetId,
           edgeType: "indirect",
+          hiddenIds: collectHiddenBetween(entryId, edge.targetId, visibleIds, parentMap),
         });
       } else if (!visibleIds.has(edge.targetId)) {
         const synthNode = syntheticNodes.get(edge.targetId);
@@ -510,6 +625,7 @@ export function insertSyntheticNodes(
           result.splice(insertIndex, 0, syntheticEntry);
           insertedAtRow.set(synthNode.id, insertIndex);
           entryIds.add(synthNode.id);
+          syntheticInfo?.set(synthNode.id, { hiddenIds: synthNode.hiddenIds ?? [] });
         }
       }
     }

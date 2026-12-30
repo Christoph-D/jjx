@@ -1,4 +1,5 @@
 import { useComputed, type ReadonlySignal } from "@preact/signals";
+import { useEffect } from "preact/hooks";
 import { type HTMLAttributes, type RefObject } from "preact";
 import { memo } from "preact/compat";
 import { editChange } from "../edit-change";
@@ -42,6 +43,18 @@ import { SWIMLANE_WIDTH, CHANGE_ID_RIGHT_PADDING, rootChangeId } from "../types"
 import { getUniqueId, type LaneNode, type ChangeNode, type RegularChangeNode } from "../../../graph-protocol";
 import { abbreviateName, cx, escapeInvisibleChars } from "../utils";
 
+const ELIDED_CLICK_DELAY_MS = 300;
+let pendingElidedClickTimer: ReturnType<typeof setTimeout> | null = null;
+let pendingElidedClickId: string | null = null;
+
+function cancelPendingElidedClick(): void {
+  if (pendingElidedClickTimer !== null) {
+    clearTimeout(pendingElidedClickTimer);
+    pendingElidedClickTimer = null;
+  }
+  pendingElidedClickId = null;
+}
+
 function shouldShowTooltip(change: ChangeNode): change is RegularChangeNode {
   return change.branchType !== "~" && change.id.changeId !== rootChangeId;
 }
@@ -64,15 +77,32 @@ export function ChangeNodeRow({ change, index, nodeData, changeIdRef, compact, s
   const dragProps = useDragDrop(change);
   const { startHoverTimers, clearHoverTimers, clearHideTimer, scheduleHideTooltip } = createTooltipTimers();
   const isElided = change.branchType === "~";
+  const changeUniqueId = getUniqueId(change);
   // Per-row computed signal to re-render only rows whose selection changed.
   const isSelected = useComputed(() => change.branchType !== "~" && selectedNodes.value.has(change.id.changeId));
   const graphW = SWIMLANE_WIDTH * (nodeData?.numLanesActiveVisually ?? 0);
+
+  useEffect(() => {
+    return () => {
+      if (pendingElidedClickId === changeUniqueId) {
+        cancelPendingElidedClick();
+      }
+    };
+  }, [changeUniqueId]);
 
   const handleClick = (e: MouseEvent) => {
     if (isDragging.value || justFinishedDrag.value) {
       return;
     }
+    cancelPendingElidedClick();
     if (isElided && !e.shiftKey) {
+      if (e.button === 0 && !e.ctrlKey && !e.metaKey && !e.altKey && e.detail <= 1) {
+        pendingElidedClickId = changeUniqueId;
+        pendingElidedClickTimer = setTimeout(() => {
+          cancelPendingElidedClick();
+          postMessage({ command: "expandElidedNode", elidedNodeId: changeUniqueId });
+        }, ELIDED_CLICK_DELAY_MS);
+      }
       return;
     }
 
@@ -93,6 +123,7 @@ export function ChangeNodeRow({ change, index, nodeData, changeIdRef, compact, s
   };
 
   const handleDoubleClick = () => {
+    cancelPendingElidedClick();
     if (isElided) {
       return;
     }
@@ -101,6 +132,7 @@ export function ChangeNodeRow({ change, index, nodeData, changeIdRef, compact, s
 
   const handleContextMenu = (e: MouseEvent) => {
     e.preventDefault();
+    cancelPendingElidedClick();
     if (isElided || change.id.changeId === rootChangeId) {
       return;
     }
@@ -158,8 +190,6 @@ export function ChangeNodeRow({ change, index, nodeData, changeIdRef, compact, s
   };
 
   const modeClasses = cx(compact && styles.compactMode, showingFiles && styles.showingFilesMode);
-
-  const changeUniqueId = getUniqueId(change);
 
   return (
     <ChangeNodeClass

@@ -97,9 +97,9 @@ test("arrow keys move and extend the selection in the graph", async ({ graphFram
     }
     await expect(selectedNodes).toHaveCount(0);
 
-    // The rows are not focusable; clicking the elided row gives the webview itself focus
-    // without changing the selection (plain clicks on elided rows are ignored).
-    await elidedNode.click();
+    // Focus the webview by clicking a regular row, then toggle its selection off.
+    await nodes.nth(1).click();
+    await nodes.nth(1).click({ modifiers: [mod] });
     await expect(selectedNodes).toHaveCount(0);
 
     await test.step("ArrowDown from an empty selection starts at the top change", async () => {

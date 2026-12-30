@@ -120,6 +120,7 @@ export type WebviewToExtensionMessage =
   | { command: "editChangeDirect"; changeId: FullChangeId }
   | { command: "newChildChange"; changeIds: FullChangeId[] }
   | { command: "selectChange"; selectedNodes: FullChangeId[] }
+  | { command: "expandElidedNode"; elidedNodeId: string }
   | { command: "openDetailsView" }
   | { command: "showChangeDetails"; changeId: FullChangeId }
   | { command: "moveBookmark"; bookmark: string; targetChangeId: FullChangeId }

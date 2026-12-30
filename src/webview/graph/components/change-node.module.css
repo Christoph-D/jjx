@@ -85,7 +85,7 @@
 }
 
 .changeNode.elidedNode {
-  cursor: default;
+  cursor: pointer;
 }
 
 .changeNode.elidedNode .textContent {

@@ -2,7 +2,7 @@
 import { describe, it } from "node:test";
 import assert from "node:assert";
 import { classifyEdges, insertSyntheticNodes, getUniqueEntryId, getParentUniqueId } from "../elided-edges";
-import type { ClassifiedEdge } from "../elided-edges";
+import type { ClassifiedEdge, SyntheticNodeInfo } from "../elided-edges";
 import type { LogEntry, ParentRef } from "../types";
 
 function createEntry(changeId: string, parents: ParentRef[] = [], extra: Partial<LogEntry> = {}): LogEntry {
@@ -438,6 +438,26 @@ describe("elidedEdges", () => {
         { targetId: "X", edgeType: "missing" },
       ]);
     });
+
+    it("reveals hidden entries when requested", () => {
+      const entries: LogEntry[] = [
+        createEntry("A", [parentRef("P")]),
+        createEntry("P", [parentRef("H1")], { immutable: true }),
+        createEntry("H1", [parentRef("V")], { immutable: true }),
+        createEntry("V", [parentRef("H2")], { immutable: true, remote_bookmarks: [rb("main")] }),
+        createEntry("H2", [], { immutable: true }),
+      ];
+
+      const base = classifyEdges(entries);
+      assert.deepStrictEqual([...base.visibleIds].sort(), ["A", "P", "V"]);
+      assert.deepStrictEqual(base.edges.get("P"), [{ targetId: "V", edgeType: "indirect" }]);
+
+      const revealed = classifyEdges(entries, { revealedIds: new Set(["H1", "missing"]) });
+      assert.ok(revealed.visibleIds.has("H1"));
+      assert.ok(!revealed.visibleIds.has("H2"));
+      assert.deepStrictEqual(revealed.edges.get("P"), [{ targetId: "H1", edgeType: "direct" }]);
+      assert.deepStrictEqual(revealed.edges.get("H1"), [{ targetId: "V", edgeType: "direct" }]);
+    });
   });
 
   describe("insertSyntheticNodes", () => {
@@ -727,6 +747,71 @@ describe("elidedEdges", () => {
         result.map((e) => e.divergent),
         [true, true, false],
       );
+    });
+    it("reports hidden ids for indirect and missing synthetic nodes", () => {
+      const entries: LogEntry[] = [
+        createEntry("A", [parentRef("B")]),
+        createEntry("B", [parentRef("C"), parentRef("X")], { immutable: true }),
+        createEntry("X", [parentRef("G")], { immutable: true }),
+        createEntry("C", [parentRef("D")], { immutable: true }),
+        createEntry("Z", [parentRef("D")]),
+        createEntry("D", [parentRef("E")], { immutable: true }),
+        createEntry("E", [parentRef("F")], { immutable: true }),
+        createEntry("F", [parentRef("G")], { immutable: true }),
+        createEntry("G", [], { immutable: true }),
+      ];
+
+      const { edges, visibleIds, reachableVisibleFrom } = classifyEdges(entries);
+      const info = new Map<string, SyntheticNodeInfo>();
+      insertSyntheticNodes(entries, edges, visibleIds, reachableVisibleFrom, info);
+
+      assert.deepStrictEqual([...(info.get("~B~D")?.hiddenIds ?? [])].sort(), ["C"]);
+      assert.deepStrictEqual([...(info.get("~X")?.hiddenIds ?? [])].sort(), ["G", "X"]);
+      assert.deepStrictEqual([...(info.get("~E")?.hiddenIds ?? [])].sort(), ["E", "F", "G"]);
+    });
+
+    it("revealing one synthetic node leaves unrelated hidden chains elided", () => {
+      const entries: LogEntry[] = [
+        createEntry("A", [parentRef("B")]),
+        createEntry("B", [parentRef("C"), parentRef("X")], { immutable: true }),
+        createEntry("X", [parentRef("G")], { immutable: true }),
+        createEntry("C", [parentRef("D")], { immutable: true }),
+        createEntry("Z", [parentRef("D")]),
+        createEntry("D", [parentRef("E")], { immutable: true }),
+        createEntry("E", [parentRef("F")], { immutable: true }),
+        createEntry("F", [parentRef("G")], { immutable: true }),
+        createEntry("G", [], { immutable: true }),
+      ];
+
+      const base = classifyEdges(entries);
+      const info = new Map<string, SyntheticNodeInfo>();
+      insertSyntheticNodes(entries, base.edges, base.visibleIds, base.reachableVisibleFrom, info);
+
+      const revealedIds = new Set(info.get("~E")?.hiddenIds);
+      const revealed = classifyEdges(entries, { revealedIds });
+      assert.ok(revealed.visibleIds.has("E"));
+      assert.ok(revealed.visibleIds.has("F"));
+      assert.ok(revealed.visibleIds.has("G"));
+      assert.ok(!revealed.visibleIds.has("X"));
+      assert.ok(!revealed.visibleIds.has("C"));
+
+      const result = insertSyntheticNodes(entries, revealed.edges, revealed.visibleIds, revealed.reachableVisibleFrom);
+      const changeIds = result.map((e) => e.change_id);
+      assert.ok(!changeIds.includes("~E"));
+      assert.ok(changeIds.includes("~B~D"));
+    });
+
+    it("reports no hidden ids for a missing parent outside the loaded log", () => {
+      const entries: LogEntry[] = [createEntry("A", [parentRef("X")])];
+      const { edges, visibleIds, reachableVisibleFrom } = classifyEdges(entries);
+      const info = new Map<string, SyntheticNodeInfo>();
+      const result = insertSyntheticNodes(entries, edges, visibleIds, reachableVisibleFrom, info);
+
+      assert.deepStrictEqual(
+        result.map((e) => e.change_id),
+        ["A", "~X"],
+      );
+      assert.deepStrictEqual(info.get("~X")?.hiddenIds, []);
     });
   });
 });
