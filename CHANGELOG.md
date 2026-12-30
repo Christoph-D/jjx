@@ -1,5 +1,22 @@
 # Change Log
 
+## 1.18.1
+
+### Bug Fixes
+
+- **UX: Commit tooltip** - Update the tooltip immediately when moving between rows
+- **UX: SCM view** - Keep discard and squash quick actions last for a more consistent UIs
+- **Concise push failure messages** - Report rejected refs when pushing in a more readable way
+- **Windows UNC repositories** - Make jjx work better in UNC repositories
+- **Git submodules** - Detect and mark submodules in the SCM view and Explorer decorations (jj doesn't support
+  submodules yet)
+
+### Internal
+
+- Rename the extension display name to "Jujutsu X (jjx)"
+- Pin package versions in the devcontainer setup to reduce supply-chain risk
+- Fix more flaky integration tests
+
 ## 1.18.0
 
 ### New Features
