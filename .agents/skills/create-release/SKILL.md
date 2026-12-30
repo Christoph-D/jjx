@@ -6,7 +6,7 @@ description:
 
 ## What I do
 
-Create a new release for the JJX extension following semantic versioning.
+Create a new release for the jjx extension following semantic versioning.
 
 ## Steps
 
@@ -75,5 +75,5 @@ Create a new release for the JJX extension following semantic versioning.
 
 ## When to use me
 
-Use this skill when preparing a new release of the JJX extension. The skill handles the entire release process from
+Use this skill when preparing a new release of the jjx extension. The skill handles the entire release process from
 determining the version to creating the tag.

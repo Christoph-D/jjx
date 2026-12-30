@@ -2,8 +2,8 @@
 
 ![logo](images/logo-small.png)
 
-**Jujutsu X** provides a native VS Code experience for the [Jujutsu (jj)](https://github.com/jj-vcs/jj) version control
-system.
+**Jujutsu X (jjx)** provides a native VS Code experience for the [Jujutsu (jj)](https://github.com/jj-vcs/jj) version
+control system.
 
 ## 🚀 Key features
 
@@ -194,14 +194,14 @@ If you encounter any problems, please [report them on GitHub](https://github.com
 ### Double modification annotations ("M, M") in file explorer
 
 If you see annotations like "M, M" next to files, this is caused by VS Code's built-in Git extension running alongside
-JJX. To disable Git, disable `git.enabled` in your VS Code settings.
+jjx. To disable Git, disable `git.enabled` in your VS Code settings.
 
 ### Slow diff
 
 Some file diffs or merges load very slowly. This is a known VS Code issue where VS Code's internal diff algorithm takes
 an unusually long time for certain diffs.
 
-You can verify that it's VS Code and not Jujutsu X by opening the same diff with `code --diff <file-a> <file-b>`.
+You can verify that it's VS Code and not jjx by opening the same diff with `code --diff <file-a> <file-b>`.
 
 Workarounds:
 
@@ -217,7 +217,7 @@ If you experience performance issues, try these steps:
 
 ## 🙏 Acknowledgements
 
-Jujutsu X is based on [Jujutsu Kaizen](https://github.com/keanemind/jjk).
+jjx is based on [Jujutsu Kaizen](https://github.com/keanemind/jjk).
 
 ## 📝 License
 
