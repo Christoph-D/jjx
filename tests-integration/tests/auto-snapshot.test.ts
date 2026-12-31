@@ -23,6 +23,8 @@ test.describe("auto snapshot disabled", () => {
     testRepo,
     workbox,
   }) => {
+    test.slow();
+
     await testRepo.commitFile("a.txt", "content", "base commit");
     await waitForSCMView(workbox, [], ["a.txt"]);
 

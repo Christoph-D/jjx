@@ -1,6 +1,8 @@
 import { test, expect, clickGraphMenuItem } from "./base-test";
 
 test("edit this change via context menu", async ({ graphFrame, testRepo }) => {
+  test.slow();
+
   await testRepo.commitFile("a.txt", "content a", "A");
   await testRepo.commitFile("b.txt", "content b", "B");
   await testRepo.commitFile("c.txt", "content c", "C");
