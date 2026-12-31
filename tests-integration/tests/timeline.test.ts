@@ -55,7 +55,10 @@ const timelineRefresh = (workbox: Page): Locator =>
 
 /** The view's scroll position; rows scrolled out of view may still be rendered, so it is the reliable measure. */
 const scrollOffset = (timeline: Locator): Promise<number> =>
-  timeline.evaluate((el) => -parseFloat((el.querySelector(".monaco-list-rows") as HTMLElement).style.top ?? "0"));
+  timeline.evaluate((el) => {
+    const offset = -parseFloat((el.querySelector(".monaco-list-rows") as HTMLElement).style.top ?? "0");
+    return offset === 0 ? 0 : offset;
+  });
 
 /** Whether the entry with the text `label` lies within the view's viewport. */
 function entryInView(timeline: Locator, label: string): Promise<boolean> {
@@ -70,6 +73,16 @@ function entryInView(timeline: Locator, label: string): Promise<boolean> {
     const box = entry.getBoundingClientRect();
     return box.top >= viewport.top - 1 && box.bottom <= viewport.bottom + 1;
   }, label);
+}
+
+/** Scrolls the view back to the top. */
+async function scrollToTop(workbox: Page, timeline: Locator): Promise<void> {
+  await timeline.hover();
+  for (let i = 0; i < 20 && (await scrollOffset(timeline)) > 0; i++) {
+    await workbox.mouse.wheel(0, -40);
+    await workbox.waitForTimeout(200);
+  }
+  expect(await scrollOffset(timeline)).toBe(0);
 }
 
 /** Scrolls the view down until the entry with the text `label` is in view. */
@@ -272,6 +285,7 @@ test.describe("with more entries than the Timeline view has room for", () => {
     const timeline = await openTimeline(workbox, "test.txt");
     const rows = timeline.getByRole("treeitem");
     const row = (label: string) => rows.filter({ hasText: label });
+    await scrollToTop(workbox, timeline);
     await expect(row("commit 20")).toBeVisible();
     await scrollToEntry(workbox, timeline, "commit 15");
     expect(await entryInView(timeline, "commit 20")).toBe(false);
@@ -331,6 +345,7 @@ test.describe("with more entries than the Timeline view has room for", () => {
     await pickMenuItem(workbox, "Open Timeline");
 
     await openTimelineView(workbox);
+    await scrollToTop(workbox, timeline);
     await expect(row("commit 20")).toBeVisible();
     await expect(timelineHeader(workbox)).toHaveText(/test\.txt \(pinned\)$/);
     await scrollToEntry(workbox, timeline, "commit 15");
