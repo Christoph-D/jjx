@@ -1,4 +1,4 @@
-import { test, expect } from "./base-test";
+import { test, expect, dragAndClickGraphMenuItem } from "./base-test";
 import { getParents } from "../test-repo";
 
 test("revert commit onto another via drag and drop", async ({ graphFrame, testRepo }) => {
@@ -12,15 +12,7 @@ test("revert commit onto another via drag and drop", async ({ graphFrame, testRe
   const commitC = nodes.nth(1);
   const commitA = nodes.nth(3);
 
-  await commitC.dragTo(commitA);
-
-  const revertItem = graphFrame.locator('[data-action="revert"]');
-  await expect(revertItem).toBeVisible();
-  await revertItem.hover();
-
-  const revertOntoItem = graphFrame.locator('[data-action="revertOnto"]');
-  await expect(revertOntoItem).toBeVisible();
-  await revertOntoItem.click();
+  await dragAndClickGraphMenuItem(graphFrame, commitC, commitA, "revert", "revertOnto");
 
   await expect(nodes).toHaveCount(6);
 
@@ -45,15 +37,7 @@ test("revert after another commit via drag and drop", async ({ graphFrame, testR
   const commitC = nodes.nth(1);
   const commitA = nodes.nth(3);
 
-  await commitC.dragTo(commitA);
-
-  const revertItem = graphFrame.locator('[data-action="revert"]');
-  await expect(revertItem).toBeVisible();
-  await revertItem.hover();
-
-  const revertAfterItem = graphFrame.locator('[data-action="revertAfter"]');
-  await expect(revertAfterItem).toBeVisible();
-  await revertAfterItem.click();
+  await dragAndClickGraphMenuItem(graphFrame, commitC, commitA, "revert", "revertAfter");
 
   await expect(nodes).toHaveCount(6);
 
@@ -81,15 +65,7 @@ test("revert before another commit via drag and drop", async ({ graphFrame, test
   const commitC = nodes.nth(1);
   const commitB = nodes.nth(2);
 
-  await commitC.dragTo(commitB);
-
-  const revertItem = graphFrame.locator('[data-action="revert"]');
-  await expect(revertItem).toBeVisible();
-  await revertItem.hover();
-
-  const revertBeforeItem = graphFrame.locator('[data-action="revertBefore"]');
-  await expect(revertBeforeItem).toBeVisible();
-  await revertBeforeItem.click();
+  await dragAndClickGraphMenuItem(graphFrame, commitC, commitB, "revert", "revertBefore");
 
   await expect(nodes).toHaveCount(6);
 
@@ -122,15 +98,7 @@ test.describe("with immutable ancestors visible", () => {
     const commitC = nodes.nth(1);
     const commitB = nodes.nth(2);
 
-    await commitC.dragTo(commitB);
-
-    const revertItem = graphFrame.locator('[data-action="revert"]');
-    await expect(revertItem).toBeVisible();
-    await revertItem.hover();
-
-    const revertBeforeItem = graphFrame.locator('[data-action="revertBefore"]');
-    await expect(revertBeforeItem).toBeVisible();
-    await revertBeforeItem.click();
+    await dragAndClickGraphMenuItem(graphFrame, commitC, commitB, "revert", "revertBefore");
 
     const dialog = workbox.locator(".monaco-dialog-box");
     await expect(dialog).toBeVisible();

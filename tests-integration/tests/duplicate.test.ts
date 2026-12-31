@@ -1,4 +1,4 @@
-import { test, expect } from "./base-test";
+import { test, expect, dragAndClickGraphMenuItem } from "./base-test";
 import { getParents } from "../test-repo";
 
 test("duplicate commit onto another via drag and drop", async ({ graphFrame, testRepo }) => {
@@ -12,15 +12,7 @@ test("duplicate commit onto another via drag and drop", async ({ graphFrame, tes
   const commitC = nodes.nth(1);
   const commitA = nodes.nth(3);
 
-  await commitC.dragTo(commitA);
-
-  const duplicateItem = graphFrame.locator('[data-action="duplicate"]');
-  await expect(duplicateItem).toBeVisible();
-  await duplicateItem.hover();
-
-  const duplicateOntoItem = graphFrame.locator('[data-action="duplicateOnto"]');
-  await expect(duplicateOntoItem).toBeVisible();
-  await duplicateOntoItem.click();
+  await dragAndClickGraphMenuItem(graphFrame, commitC, commitA, "duplicate", "duplicateOnto");
 
   await expect(nodes).toHaveCount(6);
 
@@ -50,15 +42,7 @@ test("duplicate after another commit via drag and drop", async ({ graphFrame, te
   const commitC = nodes.nth(1);
   const commitA = nodes.nth(3);
 
-  await commitC.dragTo(commitA);
-
-  const duplicateItem = graphFrame.locator('[data-action="duplicate"]');
-  await expect(duplicateItem).toBeVisible();
-  await duplicateItem.hover();
-
-  const duplicateAfterItem = graphFrame.locator('[data-action="duplicateAfter"]');
-  await expect(duplicateAfterItem).toBeVisible();
-  await duplicateAfterItem.click();
+  await dragAndClickGraphMenuItem(graphFrame, commitC, commitA, "duplicate", "duplicateAfter");
 
   await expect(nodes).toHaveCount(6);
 
@@ -93,15 +77,7 @@ test("duplicate before another commit via drag and drop", async ({ graphFrame, t
   const commitC = nodes.nth(1);
   const commitB = nodes.nth(2);
 
-  await commitC.dragTo(commitB);
-
-  const duplicateItem = graphFrame.locator('[data-action="duplicate"]');
-  await expect(duplicateItem).toBeVisible();
-  await duplicateItem.hover();
-
-  const duplicateBeforeItem = graphFrame.locator('[data-action="duplicateBefore"]');
-  await expect(duplicateBeforeItem).toBeVisible();
-  await duplicateBeforeItem.click();
+  await dragAndClickGraphMenuItem(graphFrame, commitC, commitB, "duplicate", "duplicateBefore");
 
   await expect(nodes).toHaveCount(6);
 
@@ -143,15 +119,7 @@ test.describe("with immutable ancestors visible", () => {
     const commitC = nodes.nth(1);
     const commitB = nodes.nth(2);
 
-    await commitC.dragTo(commitB);
-
-    const duplicateItem = graphFrame.locator('[data-action="duplicate"]');
-    await expect(duplicateItem).toBeVisible();
-    await duplicateItem.hover();
-
-    const duplicateBeforeItem = graphFrame.locator('[data-action="duplicateBefore"]');
-    await expect(duplicateBeforeItem).toBeVisible();
-    await duplicateBeforeItem.click();
+    await dragAndClickGraphMenuItem(graphFrame, commitC, commitB, "duplicate", "duplicateBefore");
 
     const dialog = workbox.locator(".monaco-dialog-box");
     await expect(dialog).toBeVisible();

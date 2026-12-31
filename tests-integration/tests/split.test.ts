@@ -1,4 +1,4 @@
-import { test, expect, handleEditor } from "./base-test";
+import { test, expect, handleEditor, clickGraphMenuItem } from "./base-test";
 import type { Frame, Locator, Page } from "@playwright/test";
 import { getParents, type TestRepo } from "../test-repo";
 
@@ -9,10 +9,7 @@ import { getParents, type TestRepo } from "../test-repo";
 async function openSplitView(workbox: Page, graphFrame: Frame, node: Locator): Promise<Frame> {
   // Right-click the change-id area: the row's center can land on a bookmark/tag pill
   // (compact style, narrow sidebar), which opens the pill's own menu instead.
-  await node.locator("[data-role='change-id']").click({ button: "right" });
-  const splitItem = graphFrame.locator('[data-action="split"]');
-  await expect(splitItem).toBeVisible();
-  await splitItem.click();
+  await clickGraphMenuItem(graphFrame, node.locator("[data-role='change-id']"), "split");
 
   let splitFrame: Frame | undefined;
   await expect(async () => {

@@ -1,4 +1,4 @@
-import { test, expect, mod, findDetailsFrame } from "./base-test";
+import { test, expect, mod, findDetailsFrame, expectClipboard } from "./base-test";
 import { changeIdFromLogEntry, formatChangeIdShort, maxChangeIdPrefixLength } from "../../src/utils.js";
 
 test("details view shows the selected change and follows the graph selection", async ({
@@ -107,18 +107,10 @@ test("details view shows the selected change and follows the graph selection", a
     await expect(changeIdCopy.locator(".codicon")).toHaveClass(/codicon-check/);
     // The copied full change ID omits the offset jj still reports for this non-divergent
     // change, matching the ID shown in the row.
-    await expect
-      .poll(() =>
-        electronApp.evaluate(({ clipboard }: { clipboard: { readText: () => string } }) => clipboard.readText()),
-      )
-      .toBe(commitB.change_id);
+    await expectClipboard(electronApp, commitB.change_id);
 
     await commitIdCopy.click();
-    await expect
-      .poll(() =>
-        electronApp.evaluate(({ clipboard }: { clipboard: { readText: () => string } }) => clipboard.readText()),
-      )
-      .toBe(commitB.commit_id);
+    await expectClipboard(electronApp, commitB.commit_id);
   });
 
   await test.step("right-clicking an ID value offers Copy and Copy Short ID", async () => {
@@ -135,19 +127,11 @@ test("details view shows the selected change and follows the graph selection", a
     await expect(menu.locator("[data-action]")).toHaveText(["Copy", "Copy Short Change ID"]);
     await menu.locator('[data-action="copyShortId"]').click();
     await expect(menu).not.toBeVisible();
-    await expect
-      .poll(() =>
-        electronApp.evaluate(({ clipboard }: { clipboard: { readText: () => string } }) => clipboard.readText()),
-      )
-      .toBe(expectedShortChangeId);
+    await expectClipboard(electronApp, expectedShortChangeId);
 
     await changeIdValue.click({ button: "right" });
     await menu.locator('[data-action="copyId"]').click();
-    await expect
-      .poll(() =>
-        electronApp.evaluate(({ clipboard }: { clipboard: { readText: () => string } }) => clipboard.readText()),
-      )
-      .toBe(commitB.change_id);
+    await expectClipboard(electronApp, commitB.change_id);
 
     // The Commit ID menu copies the full ID and the shortest unique ID (minimum 7 chars).
     const commitIdValue = detailsFrame
@@ -158,21 +142,13 @@ test("details view shows the selected change and follows the graph selection", a
     await expect(menu).toBeVisible();
     await expect(menu.locator("[data-action]")).toHaveText(["Copy", "Copy Short Commit ID"]);
     await menu.locator('[data-action="copyShortId"]').click();
-    await expect
-      .poll(() =>
-        electronApp.evaluate(({ clipboard }: { clipboard: { readText: () => string } }) => clipboard.readText()),
-      )
-      .toBe(commitB.commit_id_short);
+    await expectClipboard(electronApp, commitB.commit_id_short);
     expect(commitB.commit_id_short.length).toBeGreaterThanOrEqual(7);
     expect(commitB.commit_id.startsWith(commitB.commit_id_short)).toBe(true);
 
     await commitIdValue.click({ button: "right" });
     await menu.locator('[data-action="copyId"]').click();
-    await expect
-      .poll(() =>
-        electronApp.evaluate(({ clipboard }: { clipboard: { readText: () => string } }) => clipboard.readText()),
-      )
-      .toBe(commitB.commit_id);
+    await expectClipboard(electronApp, commitB.commit_id);
   });
 
   await test.step("right-clicking never deselects the current text selection", async () => {
@@ -189,11 +165,7 @@ test("details view shows the selected change and follows the graph selection", a
     expect(await selectionText()).toBe("commit B");
     await textMenu.locator('[data-action="copyText"]').click();
     await expect(textMenu).not.toBeVisible();
-    await expect
-      .poll(() =>
-        electronApp.evaluate(({ clipboard }: { clipboard: { readText: () => string } }) => clipboard.readText()),
-      )
-      .toBe("commit B");
+    await expectClipboard(electronApp, "commit B");
 
     // Right-clicking on a selectable region outside the selection keeps it too, without
     // showing any menu (the browser default would collapse the selection onto the caret).
@@ -293,11 +265,7 @@ test("details view shows the selected change and follows the graph selection", a
       .filter({ hasText: "Change ID" })
       .locator('[data-role="copy-id"]');
     await changeIdCopy.click();
-    await expect
-      .poll(() =>
-        electronApp.evaluate(({ clipboard }: { clipboard: { readText: () => string } }) => clipboard.readText()),
-      )
-      .toBe(`${commitB.change_id}/1`);
+    await expectClipboard(electronApp, `${commitB.change_id}/1`);
 
     // Once the divergent sibling is abandoned, the change is no longer divergent, but jj keeps
     // reporting a change offset (e.g. "0") that must not leak into the Change ID row.
@@ -315,11 +283,7 @@ test("details view shows the selected change and follows the graph selection", a
 
     // The offset jj keeps reporting must not leak into the copied full change ID either.
     await changeIdCopy.click();
-    await expect
-      .poll(() =>
-        electronApp.evaluate(({ clipboard }: { clipboard: { readText: () => string } }) => clipboard.readText()),
-      )
-      .toBe(commitB.change_id);
+    await expectClipboard(electronApp, commitB.change_id);
   });
 });
 

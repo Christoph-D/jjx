@@ -1,5 +1,5 @@
 import type { Page } from "@playwright/test";
-import { test, expect, handleEditor, mod, runCommand } from "./base-test";
+import { test, expect, handleEditor, mod, runCommand, clickGraphMenuItem } from "./base-test";
 import { getParents } from "../test-repo";
 
 async function focusSCMInput(workbox: Page) {
@@ -20,11 +20,7 @@ test("create new child change from context menu", async ({ graphFrame, testRepo 
   await expect(nodes).toHaveCount(5);
 
   const commitA = nodes.nth(3);
-  await commitA.click({ button: "right" });
-
-  const newChildItem = graphFrame.locator('[data-action="newChild"]');
-  await expect(newChildItem).toBeVisible();
-  await newChildItem.click();
+  await clickGraphMenuItem(graphFrame, commitA, "newChild");
 
   await expect(nodes).toHaveCount(5);
 

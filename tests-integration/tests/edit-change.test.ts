@@ -1,4 +1,4 @@
-import { test, expect } from "./base-test";
+import { test, expect, clickGraphMenuItem } from "./base-test";
 
 test("edit this change via context menu", async ({ graphFrame, testRepo }) => {
   await testRepo.commitFile("a.txt", "content a", "A");
@@ -9,11 +9,7 @@ test("edit this change via context menu", async ({ graphFrame, testRepo }) => {
   await expect(nodes).toHaveCount(5);
 
   const commitB = nodes.nth(2);
-  await commitB.click({ button: "right" });
-
-  const editItem = graphFrame.locator('[data-action="edit"]');
-  await expect(editItem).toBeVisible();
-  await editItem.click();
+  await clickGraphMenuItem(graphFrame, commitB, "edit");
 
   await expect(async () => {
     const logEntries = await testRepo.log();

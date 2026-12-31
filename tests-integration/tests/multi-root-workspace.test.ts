@@ -2,7 +2,7 @@ import fs from "fs";
 import os from "os";
 import path from "path";
 import type { Locator, Page } from "@playwright/test";
-import { test as base, expect, mod, type TestRepo, newTestRepo } from "./base-test";
+import { test as base, expect, openFile, type TestRepo, newTestRepo } from "./base-test";
 
 // Opens a multi-root workspace with two independent jj repositories so that
 // repository selection across the graph view, operation log view, and SCM view
@@ -49,28 +49,6 @@ async function openRepoPicker(workbox: Page, paneHeader: Locator): Promise<Locat
   const quickInput = workbox.locator(".quick-input-widget");
   await expect(quickInput).toBeVisible();
   return quickInput;
-}
-
-async function openFileViaQuickOpen(workbox: Page, fileName: string): Promise<Locator> {
-  const quickOpen = workbox.locator(".quick-input-widget");
-  const editor = workbox.locator(`.monaco-editor[role="code"][data-uri*="${fileName}"]`);
-  await expect(async () => {
-    if (await quickOpen.isVisible()) {
-      await workbox.keyboard.press("Escape");
-      await expect(quickOpen).toBeHidden();
-    }
-    await workbox.keyboard.press(`${mod}+p`);
-    await expect(quickOpen).toBeVisible();
-    const input = quickOpen.locator("input").first();
-    await expect(input).toBeVisible();
-    await input.fill(fileName);
-    const result = quickOpen.locator(".monaco-list-row").filter({ hasText: fileName }).first();
-    await expect(result).toBeVisible();
-    await result.click();
-    await expect(quickOpen).toBeHidden();
-    await expect(editor).toBeVisible();
-  }).toPass();
-  return editor;
 }
 
 test("multi-root workspace exposes both repos and follows the active editor's repository", async ({
@@ -141,7 +119,7 @@ test("multi-root workspace exposes both repos and follows the active editor's re
 
   await test.step("graph and operation log follow the active editor's repository", async () => {
     // Opening a file from repo-beta switches the selected repository.
-    await openFileViaQuickOpen(workbox, "beta.txt");
+    await openFile(workbox, "beta.txt");
     await expect(graphPaneHeader(scmView).locator(".description")).toHaveText("repo-beta");
     await expect(opLogPaneHeader(scmView).locator(".description")).toHaveText("repo-beta");
     await expect(graphFrame.getByText("beta commit one")).toBeVisible();
@@ -149,7 +127,7 @@ test("multi-root workspace exposes both repos and follows the active editor's re
     await expect(opLog.locator('[role="treeitem"]').filter({ hasText: "beta commit one" }).first()).toBeVisible();
 
     // Opening a file from repo-alpha switches it back.
-    await openFileViaQuickOpen(workbox, "alpha.txt");
+    await openFile(workbox, "alpha.txt");
     await expect(graphPaneHeader(scmView).locator(".description")).toHaveText("repo-alpha");
     await expect(opLogPaneHeader(scmView).locator(".description")).toHaveText("repo-alpha");
     await expect(graphFrame.getByText("alpha commit one")).toBeVisible();

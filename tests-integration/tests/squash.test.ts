@@ -1,4 +1,4 @@
-import { test, expect, handleEditor } from "./base-test";
+import { test, expect, handleEditor, dragAndClickGraphMenuItem } from "./base-test";
 
 test("squash commit into another via drag and drop", async ({ graphFrame, testRepo, workbox }) => {
   await testRepo.commitFile("a.txt", "content a", "A");
@@ -10,11 +10,7 @@ test("squash commit into another via drag and drop", async ({ graphFrame, testRe
   const commitB = nodes.nth(1);
   const commitA = nodes.nth(2);
 
-  await commitB.dragTo(commitA);
-
-  const squashIntoItem = graphFrame.locator('[data-action="squashInto"]');
-  await expect(squashIntoItem).toBeVisible();
-  await squashIntoItem.click();
+  await dragAndClickGraphMenuItem(graphFrame, commitB, commitA, "squashInto");
 
   await handleEditor(workbox, "", "squashed");
 

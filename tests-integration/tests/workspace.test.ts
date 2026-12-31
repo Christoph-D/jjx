@@ -1,6 +1,6 @@
 import path from "path";
 import fs from "fs";
-import { test, expect, TestRepo, clickPillMenuItem, canonicalPath } from "./base-test";
+import { test, expect, TestRepo, clickPillMenuItem, canonicalPath, expectClipboard } from "./base-test";
 
 test.describe("auto-update disabled", () => {
   test.use({ customSettings: { "jjx.autoUpdateStaleWorkspace": false } });
@@ -159,10 +159,6 @@ test("workspace pill context menu", async ({ graphFrame, testRepo, workbox, elec
 
     await clickPillMenuItem(graphFrame, workspace2Pill, "Copy Workspace Path");
 
-    await expect
-      .poll(() =>
-        electronApp.evaluate(({ clipboard }: { clipboard: { readText: () => string } }) => clipboard.readText()),
-      )
-      .toBe(workspace2Path);
+    await expectClipboard(electronApp, workspace2Path);
   });
 });

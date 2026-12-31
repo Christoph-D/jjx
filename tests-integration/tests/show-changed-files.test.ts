@@ -1,4 +1,12 @@
-import { test, expect, clickFileMenuItem, runCommand, canonicalPath } from "./base-test";
+import {
+  test,
+  expect,
+  clickFileMenuItem,
+  runCommand,
+  canonicalPath,
+  readClipboard,
+  expectClipboard,
+} from "./base-test";
 import path from "path";
 
 test("showChangedFiles off by default hides changed-files UI", async ({ graphFrame, testRepo }) => {
@@ -119,23 +127,13 @@ test.describe("with showChangedFiles enabled", () => {
       await test.step("Copy Path copies the absolute path", async () => {
         await clickFileMenuItem(graphFrame, commitAFile, "Copy Path");
         await expect
-          .poll(async () =>
-            canonicalPath(
-              await electronApp.evaluate(({ clipboard }: { clipboard: { readText: () => string } }) =>
-                clipboard.readText(),
-              ),
-            ),
-          )
+          .poll(async () => canonicalPath(await readClipboard(electronApp)))
           .toBe(canonicalPath(path.join(testRepo.repoPath, "a.txt")));
       });
 
       await test.step("Copy Relative Path copies the repository-relative path", async () => {
         await clickFileMenuItem(graphFrame, commitAFile, "Copy Relative Path");
-        await expect
-          .poll(() =>
-            electronApp.evaluate(({ clipboard }: { clipboard: { readText: () => string } }) => clipboard.readText()),
-          )
-          .toBe("a.txt");
+        await expectClipboard(electronApp, "a.txt");
       });
     });
 

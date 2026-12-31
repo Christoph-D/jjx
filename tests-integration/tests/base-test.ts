@@ -349,6 +349,37 @@ export async function runCommand(workbox: Page, commandName: string) {
   await item.click();
 }
 
+export async function openFile(workbox: Page, fileName: string): Promise<Locator> {
+  const quickOpen = workbox.locator(".quick-input-widget");
+  const editor = workbox.locator(`.monaco-editor[role="code"][data-uri*="${fileName}"]`);
+  await expect(async () => {
+    if (await quickOpen.isVisible()) {
+      await workbox.keyboard.press("Escape");
+      await expect(quickOpen).toBeHidden();
+    }
+    await workbox.keyboard.press(`${mod}+P`);
+    await expect(quickOpen).toBeVisible();
+    const input = quickOpen.locator("input").first();
+    await expect(input).toBeVisible();
+    await input.fill(fileName);
+    const result = quickOpen.locator(".monaco-list-row").first();
+    await expect(result).toBeVisible();
+    await result.click();
+    await expect(quickOpen).toBeHidden();
+    await expect(editor).toBeVisible();
+    await expect(workbox.locator(".tab.active")).toContainText(path.basename(fileName));
+  }).toPass();
+  return editor;
+}
+
+export async function readClipboard(electronApp: ElectronApplication): Promise<string> {
+  return electronApp.evaluate(({ clipboard }: { clipboard: { readText: () => string } }) => clipboard.readText());
+}
+
+export async function expectClipboard(electronApp: ElectronApplication, expected: string): Promise<void> {
+  await expect.poll(() => readClipboard(electronApp)).toBe(expected);
+}
+
 export async function handleEditor(workbox: Page, expectedContent: string, newContent: string) {
   const editor = workbox.locator('.monaco-editor[role="code"][data-uri*=".jj"]');
   await pwExpect(editor).toBeVisible();
@@ -479,6 +510,46 @@ export async function clickFileMenuItem(graphFrame: Frame, file: Locator, text: 
     await expect(item).toBeVisible();
     await item.click();
     await expect(menu).not.toBeVisible();
+  }).toPass();
+}
+
+async function closeGraphMenu(graphFrame: Frame) {
+  await graphFrame
+    .locator("body")
+    .press("Escape")
+    .catch(() => {});
+}
+
+export async function dragAndClickGraphMenuItem(
+  graphFrame: Frame,
+  source: Locator,
+  target: Locator,
+  menuAction: string,
+  itemAction?: string,
+) {
+  const menuItem = graphFrame.locator(`[data-action="${menuAction}"]`);
+  const item = itemAction ? graphFrame.locator(`[data-action="${itemAction}"]`) : menuItem;
+  await expect(async () => {
+    await closeGraphMenu(graphFrame);
+    await source.dragTo(target);
+    await expect(menuItem).toBeVisible();
+    if (itemAction) {
+      await menuItem.hover({ timeout: 2000 });
+    }
+    await expect(item).toBeVisible();
+    await item.click();
+    await expect(menuItem).toBeHidden();
+  }).toPass();
+}
+
+export async function clickGraphMenuItem(graphFrame: Frame, target: Locator, action: string) {
+  const item = graphFrame.locator(`[data-action="${action}"]`);
+  await expect(async () => {
+    await closeGraphMenu(graphFrame);
+    await target.click({ button: "right" });
+    await expect(item).toBeVisible();
+    await item.click();
+    await expect(item).toBeHidden();
   }).toPass();
 }
 

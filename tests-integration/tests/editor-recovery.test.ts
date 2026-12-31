@@ -1,4 +1,4 @@
-import { test, expect, mod } from "./base-test";
+import { test, expect, mod, clickGraphMenuItem } from "./base-test";
 
 test("recover editor content when describe command fails after change is abandoned", async ({
   graphFrame,
@@ -11,10 +11,7 @@ test("recover editor content when describe command fails after change is abandon
   await expect(nodes).toHaveCount(3);
 
   const commitNode = nodes.nth(1);
-  await commitNode.click({ button: "right" });
-  const describeItem = graphFrame.locator('[data-action="describe"]');
-  await expect(describeItem).toBeVisible();
-  await describeItem.click();
+  await clickGraphMenuItem(graphFrame, commitNode, "describe");
 
   const editor = workbox.locator('.monaco-editor[role="code"][data-uri*=".jj"]');
   await expect(editor).toBeVisible();

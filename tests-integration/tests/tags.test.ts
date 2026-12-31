@@ -1,4 +1,4 @@
-import { test, expect, clickPillMenuItem } from "./base-test";
+import { test, expect, clickPillMenuItem, clickGraphMenuItem } from "./base-test";
 
 test("create and delete tag from context menu", async ({ graphFrame, testRepo, workbox }) => {
   await testRepo.commitFile("test.txt", "content", "test commit");
@@ -9,10 +9,7 @@ test("create and delete tag from context menu", async ({ graphFrame, testRepo, w
   const commitNode = nodes.nth(1);
 
   const createTagViaContextMenu = async (name: string) => {
-    await commitNode.locator('[data-role="change-id"]').click({ button: "right" });
-
-    const createTagItem = graphFrame.locator('[data-action="createTag"]');
-    await createTagItem.click();
+    await clickGraphMenuItem(graphFrame, commitNode.locator('[data-role="change-id"]'), "createTag");
 
     const input = workbox.locator("input").first();
     await input.waitFor({ state: "visible" });

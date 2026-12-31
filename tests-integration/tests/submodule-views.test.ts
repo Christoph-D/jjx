@@ -1,4 +1,4 @@
-import { test as base, expect, findDetailsFrame, newTestRepo } from "./base-test";
+import { test as base, expect, findDetailsFrame, expectClipboard, newTestRepo } from "./base-test";
 import { execFile } from "child_process";
 import { promisify } from "util";
 import * as fs from "fs";
@@ -109,11 +109,7 @@ test.describe("with showChangedFiles enabled", () => {
 
       await menu.locator('[data-action="copyRelativePath"]').click();
       await expect(menu).toHaveCount(0);
-      await expect
-        .poll(() =>
-          electronApp.evaluate(({ clipboard }: { clipboard: { readText(): () => string } }) => clipboard.readText()),
-        )
-        .toBe("child");
+      await expectClipboard(electronApp, "child");
     });
 
     await test.step("clicking the entry explains that the submodule diff is unavailable", async () => {

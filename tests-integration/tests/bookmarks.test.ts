@@ -1,4 +1,4 @@
-import { test, expect, newTestRepo, clickPillMenuItem, runCommand } from "./base-test";
+import { test, expect, newTestRepo, clickPillMenuItem, clickGraphMenuItem, runCommand } from "./base-test";
 import path from "path";
 
 test("create, delete, and move bookmarks via the graph", async ({ graphFrame, testRepo, workbox }) => {
@@ -12,10 +12,7 @@ test("create, delete, and move bookmarks via the graph", async ({ graphFrame, te
     const commitNode = nodes.nth(0);
 
     const createBookmarkViaContextMenu = async (name: string) => {
-      await commitNode.locator('[data-role="change-id"]').click({ button: "right" });
-
-      const createBookmarkItem = graphFrame.locator('[data-action="createBookmark"]');
-      await createBookmarkItem.click();
+      await clickGraphMenuItem(graphFrame, commitNode.locator('[data-role="change-id"]'), "createBookmark");
 
       const input = workbox.locator("input").first();
       await input.waitFor({ state: "visible" });

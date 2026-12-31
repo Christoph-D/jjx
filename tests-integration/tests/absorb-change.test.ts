@@ -1,4 +1,4 @@
-import { test, expect } from "./base-test";
+import { test, expect, clickGraphMenuItem } from "./base-test";
 
 test("absorb working-copy changes into the change that last touched the file via context menu", async ({
   graphFrame,
@@ -16,11 +16,7 @@ test("absorb working-copy changes into the change that last touched the file via
 
   // Trigger "Absorb" on the working-copy change via the graph context menu.
   const workingCopyNode = nodes.first();
-  await workingCopyNode.click({ button: "right" });
-
-  const absorbItem = graphFrame.locator('[data-action="absorb"]');
-  await expect(absorbItem).toBeVisible();
-  await absorbItem.click();
+  await clickGraphMenuItem(graphFrame, workingCopyNode, "absorb");
 
   // The absorbed hunks are removed from the working copy.
   await expect(async () => {

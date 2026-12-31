@@ -1,4 +1,4 @@
-import { test, expect } from "./base-test";
+import { test, expect, clickGraphMenuItem } from "./base-test";
 import { getParents } from "../test-repo";
 import { changeIdFromLogEntry, formatChangeIdShort, maxChangeIdPrefixLength } from "../../src/utils.js";
 
@@ -17,11 +17,7 @@ test("abandon changes via context menu", async ({ graphFrame, testRepo, workbox 
     await commitB.click({ modifiers: ["Shift"] });
     await commitC.click({ modifiers: ["Shift"] });
 
-    await commitC.click({ button: "right" });
-
-    const abandonSelected = graphFrame.locator('[data-action="abandonSelected"]');
-    await expect(abandonSelected).toBeVisible();
-    await abandonSelected.click();
+    await clickGraphMenuItem(graphFrame, commitC, "abandonSelected");
 
     const dialog = workbox.locator(".monaco-dialog-box");
     await expect(dialog).toBeVisible();
@@ -52,11 +48,7 @@ test("abandon changes via context menu", async ({ graphFrame, testRepo, workbox 
     await expect(nodes).toHaveCount(5);
 
     const commitB = nodes.nth(2);
-    await commitB.click({ button: "right" });
-
-    const abandonItem = graphFrame.locator('[data-action="abandon"]');
-    await expect(abandonItem).toBeVisible();
-    await abandonItem.click();
+    await clickGraphMenuItem(graphFrame, commitB, "abandon");
 
     const dialog = workbox.locator(".monaco-dialog-box");
     await expect(dialog).toBeVisible();
@@ -74,9 +66,7 @@ test("abandon changes via context menu", async ({ graphFrame, testRepo, workbox 
       expect(getParents(logEntries, "C")).toEqual(["Second commit"]);
     }).toPass();
 
-    await commitB.click({ button: "right" });
-    await expect(abandonItem).toBeVisible();
-    await abandonItem.click();
+    await clickGraphMenuItem(graphFrame, commitB, "abandon");
     await expect(dialog).toBeVisible();
     await expect(dialog).toContainText(`Are you sure you want to abandon change "${changeBShort}"?`);
     await expect(dialog).toContainText("→ Second commit");

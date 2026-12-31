@@ -1,4 +1,4 @@
-import { test, expect, mod, cursorTop, runCommand } from "./base-test";
+import { test, expect, cursorTop, runCommand, openFile } from "./base-test";
 
 test("squash selected line ranges into parent change", async ({ graphFrame, testRepo, workbox }) => {
   await testRepo.commitFile("a.txt", "line1\nline2\nline3\n", "A");
@@ -7,17 +7,7 @@ test("squash selected line ranges into parent change", async ({ graphFrame, test
   await expect(graphFrame.locator("#nodes > div")).toHaveCount(3);
   await expect(graphFrame.locator("#nodes > div").first()).not.toHaveText(/\(empty\)/);
 
-  // Open a.txt in a regular editor via Quick Open
-  await workbox.keyboard.press(`${mod}+p`);
-  const quickOpen = workbox.locator(".quick-input-widget");
-  await expect(quickOpen).toBeVisible();
-  await workbox.keyboard.type("a.txt");
-  const quickOpenResult = quickOpen.locator(".monaco-list-row").first();
-  await expect(quickOpenResult).toBeVisible();
-  await quickOpenResult.click();
-
-  const editor = workbox.locator('.monaco-editor[role="code"][data-uri^="file://"]');
-  await expect(editor).toBeVisible();
+  const editor = await openFile(workbox, "a.txt");
   await editor.click();
 
   // Navigate to line 4 ("ADDED") and select it

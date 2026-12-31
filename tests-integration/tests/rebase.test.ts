@@ -1,5 +1,5 @@
-import type { Frame, Locator } from "@playwright/test";
-import { test, expect } from "./base-test";
+import type { Frame } from "@playwright/test";
+import { test, expect, dragAndClickGraphMenuItem } from "./base-test";
 import { getParents } from "../test-repo";
 
 async function closeRebaseMenu(graphFrame: Frame) {
@@ -7,26 +7,6 @@ async function closeRebaseMenu(graphFrame: Frame) {
     .locator("body")
     .press("Escape")
     .catch(() => {});
-}
-
-async function dragAndClickRebaseMenuItem(
-  graphFrame: Frame,
-  source: Locator,
-  target: Locator,
-  submenuAction: string,
-  itemAction: string,
-) {
-  const submenu = graphFrame.locator(`[data-action="${submenuAction}"]`);
-  const item = graphFrame.locator(`[data-action="${itemAction}"]`);
-  await expect(async () => {
-    await closeRebaseMenu(graphFrame);
-    await source.dragTo(target);
-    await expect(submenu).toBeVisible();
-    await submenu.hover({ timeout: 2000 });
-    await expect(item).toBeVisible();
-    await item.click();
-    await expect(submenu).toBeHidden();
-  }).toPass();
 }
 
 test("rebase commit onto another via drag and drop", async ({ graphFrame, testRepo }) => {
@@ -40,7 +20,7 @@ test("rebase commit onto another via drag and drop", async ({ graphFrame, testRe
   const commitC = nodes.nth(1);
   const commitA = nodes.nth(3);
 
-  await dragAndClickRebaseMenuItem(graphFrame, commitC, commitA, "rebase", "rebaseOnto");
+  await dragAndClickGraphMenuItem(graphFrame, commitC, commitA, "rebase", "rebaseOnto");
 
   await expect(nodes).toHaveCount(5);
 
@@ -70,7 +50,7 @@ test("rebase multiple selected commits onto another via drag and drop", async ({
 
   // Drag the selected B onto D; because B is part of the {A, B} selection,
   // the rebase operates on both selected changes.
-  await dragAndClickRebaseMenuItem(graphFrame, commitB, commitD, "rebase", "rebaseOnto");
+  await dragAndClickGraphMenuItem(graphFrame, commitB, commitD, "rebase", "rebaseOnto");
 
   await expect(nodes).toHaveCount(6);
 
@@ -96,7 +76,7 @@ test("rebase after another commit via drag and drop", async ({ graphFrame, testR
   const commitC = nodes.nth(1);
   const commitA = nodes.nth(3);
 
-  await dragAndClickRebaseMenuItem(graphFrame, commitC, commitA, "rebase", "rebaseAfter");
+  await dragAndClickGraphMenuItem(graphFrame, commitC, commitA, "rebase", "rebaseAfter");
 
   await expect(nodes).toHaveCount(5);
 
@@ -117,7 +97,7 @@ test("rebase before another commit via drag and drop", async ({ graphFrame, test
   const commitC = nodes.nth(1);
   const commitB = nodes.nth(2);
 
-  await dragAndClickRebaseMenuItem(graphFrame, commitC, commitB, "rebase", "rebaseBefore");
+  await dragAndClickGraphMenuItem(graphFrame, commitC, commitB, "rebase", "rebaseBefore");
 
   await expect(nodes).toHaveCount(5);
 
@@ -139,7 +119,7 @@ test("rebase commit with descendants onto another via drag and drop", async ({ g
   const commitC = nodes.nth(1);
   const commitA = nodes.nth(3);
 
-  await dragAndClickRebaseMenuItem(graphFrame, commitC, commitA, "rebaseWithDescendants", "rebaseOntoWithDescendants");
+  await dragAndClickGraphMenuItem(graphFrame, commitC, commitA, "rebaseWithDescendants", "rebaseOntoWithDescendants");
 
   await expect(nodes).toHaveCount(5);
 
@@ -165,7 +145,7 @@ test("rebase commit with descendants after another via drag and drop", async ({ 
   const commitC = nodes.nth(1);
   const commitA = nodes.nth(3);
 
-  await dragAndClickRebaseMenuItem(graphFrame, commitC, commitA, "rebaseWithDescendants", "rebaseAfterWithDescendants");
+  await dragAndClickGraphMenuItem(graphFrame, commitC, commitA, "rebaseWithDescendants", "rebaseAfterWithDescendants");
 
   await expect(nodes).toHaveCount(5);
 
@@ -190,13 +170,7 @@ test("rebase commit with descendants before another via drag and drop", async ({
   const commitC = nodes.nth(1);
   const commitA = nodes.nth(3);
 
-  await dragAndClickRebaseMenuItem(
-    graphFrame,
-    commitC,
-    commitA,
-    "rebaseWithDescendants",
-    "rebaseBeforeWithDescendants",
-  );
+  await dragAndClickGraphMenuItem(graphFrame, commitC, commitA, "rebaseWithDescendants", "rebaseBeforeWithDescendants");
 
   await expect(nodes).toHaveCount(5);
 
@@ -226,7 +200,7 @@ test("add and remove parent of a merge via drag and drop and hide no-op actions"
   const rebaseRemoveParentItem = graphFrame.locator('[data-action="rebaseRemoveParentWithDescendants"]');
 
   await test.step("add parent turns the change into a merge with the drop target as an extra parent", async () => {
-    await dragAndClickRebaseMenuItem(
+    await dragAndClickGraphMenuItem(
       graphFrame,
       commitC,
       commitA,
@@ -250,7 +224,7 @@ test("add and remove parent of a merge via drag and drop and hide no-op actions"
   await test.step("remove parent removes a parent of the merge", async () => {
     // C is now a merge with parents A and B. Drag C onto A (an existing parent).
     // Since C has >= 2 parents, "Remove Parent" removes A from C's parents.
-    await dragAndClickRebaseMenuItem(
+    await dragAndClickGraphMenuItem(
       graphFrame,
       commitC,
       commitA,

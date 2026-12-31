@@ -1,19 +1,5 @@
-import { test, expect, mod, cursorTop } from "./base-test";
+import { test, expect, cursorTop, openFile } from "./base-test";
 import type { Locator } from "@playwright/test";
-
-async function openFile(workbox: import("@playwright/test").Page, fileName: string): Promise<Locator> {
-  await workbox.keyboard.press(`${mod}+p`);
-  const quickOpen = workbox.locator(".quick-input-widget");
-  await expect(quickOpen).toBeVisible();
-  await workbox.keyboard.type(fileName);
-  const result = quickOpen.locator(".monaco-list-row").first();
-  await expect(result).toBeVisible();
-  await result.click();
-
-  const editor = workbox.locator('.monaco-editor[role="code"][data-uri^="file://"]');
-  await expect(editor).toBeVisible();
-  return editor;
-}
 
 async function hasAnnotation(locator: Locator, text: string): Promise<boolean> {
   return locator.evaluate((el, searchText) => {

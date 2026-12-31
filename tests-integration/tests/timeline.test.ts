@@ -1,4 +1,4 @@
-import { test, expect, mod, newTestRepo, type TestRepo } from "./base-test";
+import { test, expect, openFile, expectClipboard, newTestRepo, type TestRepo } from "./base-test";
 import type { Locator, Page } from "@playwright/test";
 import fs from "fs";
 import os from "os";
@@ -33,12 +33,7 @@ async function openExplorer(workbox: Page): Promise<void> {
 /** Opens the file `fileName` in an editor and returns the Timeline view following it. */
 async function openTimeline(workbox: Page, fileName: string): Promise<Locator> {
   const timeline = await openTimelineView(workbox);
-  await workbox.keyboard.press(`${mod}+P`);
-  const quickOpen = workbox.locator(".quick-input-widget");
-  await expect(quickOpen).toBeVisible();
-  await workbox.keyboard.type(fileName);
-  await expect(quickOpen.locator(".monaco-list-row").first()).toBeVisible();
-  await workbox.keyboard.press("Enter");
+  await openFile(workbox, fileName);
   return timeline;
 }
 
@@ -95,17 +90,6 @@ async function scrollToEntry(workbox: Page, timeline: Locator, label: string): P
     await workbox.waitForTimeout(200);
   }
   expect(await entryInView(timeline, label)).toBe(true);
-}
-
-/** Opens a file through Quick Open and waits for its editor to be the active one. */
-async function openFile(workbox: Page, fileName: string): Promise<void> {
-  await workbox.keyboard.press(`${mod}+P`);
-  const quickOpen = workbox.locator(".quick-input-widget");
-  await expect(quickOpen).toBeVisible();
-  await workbox.keyboard.type(fileName);
-  await expect(quickOpen.locator(".monaco-list-row").first()).toContainText(fileName);
-  await workbox.keyboard.press("Enter");
-  await expect(workbox.locator(".tab.active")).toContainText(fileName);
 }
 
 /** Commits the file 20 times, more entries than the view has room for, plus a second file. */
@@ -184,11 +168,7 @@ test("shows the history of a file and updates it when the repository changes", a
   // "Copy Change ID" copies the full ID without the offset jj reports for this non-divergent
   // change, like the graph view and the Details view do.
   await pickMenuItem(workbox, "Copy Change ID");
-  await expect
-    .poll(() =>
-      electronApp.evaluate(({ clipboard }: { clipboard: { readText: () => string } }) => clipboard.readText()),
-    )
-    .toBe(commitAId);
+  await expectClipboard(electronApp, commitAId);
 
   await openContextMenu(workbox, row("commit A"));
   await pickMenuItem(workbox, "Open File");
