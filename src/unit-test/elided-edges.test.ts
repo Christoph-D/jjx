@@ -529,6 +529,34 @@ describe("elidedEdges", () => {
       assert.strictEqual(synthNode.parents.length, 0);
     });
 
+    it("collapses multiple missing parents into a single synthetic node", () => {
+      const entries: LogEntry[] = [
+        createEntry("A", [parentRef("X"), parentRef("Y")]),
+        createEntry("X", [parentRef("X1")], { immutable: true }),
+        createEntry("X1", [], { immutable: true }),
+        createEntry("Y", [parentRef("Y1")], { immutable: true }),
+        createEntry("Y1", [], { immutable: true }),
+      ];
+
+      const { edges, visibleIds, reachableVisibleFrom } = classifyEdges(entries, {
+        elidedVisibleImmutableParents: 0,
+      });
+      assert.deepStrictEqual(edges.get("A"), [
+        { targetId: "X", edgeType: "missing" },
+        { targetId: "Y", edgeType: "missing" },
+      ]);
+
+      const info = new Map<string, SyntheticNodeInfo>();
+      const result = insertSyntheticNodes(entries, edges, visibleIds, reachableVisibleFrom, info);
+
+      assert.deepStrictEqual(
+        result.map((e) => e.change_id),
+        ["A", "~Y"],
+      );
+      assert.deepStrictEqual(result[0].parents, [{ change_id: "~Y", divergent: false, change_offset: "" }]);
+      assert.deepStrictEqual([...(info.get("~Y")?.hiddenIds ?? [])].sort(), ["X", "X1", "Y", "Y1"]);
+    });
+
     it("inserts synthetic node with parent for indirect edge", () => {
       const entries: LogEntry[] = [
         createEntry("A", [parentRef("Y")]),
