@@ -414,6 +414,30 @@ describe("elidedEdges", () => {
       assert.ok(xEdges.some((e) => e.targetId === "A" && e.edgeType === "indirect"));
       assert.ok(xEdges.some((e) => e.targetId === "B" && e.edgeType === "indirect"));
     });
+
+    it("orders missing edges after non-missing edges", () => {
+      const entries: LogEntry[] = [
+        createEntry("A", [parentRef("X"), parentRef("B")], {
+          immutable: true,
+          remote_bookmarks: [rb("main")],
+        }),
+        createEntry("B", [], { immutable: true, remote_bookmarks: [rb("base")] }),
+        createEntry("M", [parentRef("H")], { immutable: true, remote_bookmarks: [rb("topic")] }),
+        createEntry("H", [parentRef("X"), parentRef("B")], { immutable: true }),
+        createEntry("X", [parentRef("deadend")], { immutable: true }),
+      ];
+
+      const { edges } = classifyEdges(entries);
+
+      assert.deepStrictEqual(edges.get("A"), [
+        { targetId: "B", edgeType: "direct" },
+        { targetId: "X", edgeType: "missing" },
+      ]);
+      assert.deepStrictEqual(edges.get("M"), [
+        { targetId: "B", edgeType: "indirect" },
+        { targetId: "X", edgeType: "missing" },
+      ]);
+    });
   });
 
   describe("insertSyntheticNodes", () => {
@@ -570,8 +594,8 @@ describe("elidedEdges", () => {
       const wtEdges = edges.get("wt")!;
       assert.strictEqual(wtEdges.length, 2);
       assert.deepStrictEqual(wtEdges, [
-        { targetId: "nx/0", edgeType: "missing" },
         { targetId: "ww", edgeType: "indirect" },
+        { targetId: "nx/0", edgeType: "missing" },
       ]);
 
       const result = insertSyntheticNodes(entries, edges, visibleIds, reachableVisibleFrom);
@@ -579,11 +603,11 @@ describe("elidedEdges", () => {
       const wtEntry = result[1];
       assert.strictEqual(wtEntry.change_id, "wt");
       assert.strictEqual(wtEntry.parents.length, 2);
-      assert.deepStrictEqual(wtEntry.parents[0].change_id, "~nx/0");
-      assert.deepStrictEqual(wtEntry.parents[1].change_id, "~wt~ww");
+      assert.deepStrictEqual(wtEntry.parents[0].change_id, "~wt~ww");
+      assert.deepStrictEqual(wtEntry.parents[1].change_id, "~nx/0");
 
       const changeIds = result.map((e) => e.change_id);
-      assert.deepStrictEqual(changeIds, ["qs", "wt", "~wt~ww", "~nx/0", "vw", "ww", "~zz/0"]);
+      assert.deepStrictEqual(changeIds, ["qs", "wt", "~nx/0", "~wt~ww", "vw", "ww", "~zz/0"]);
     });
 
     it("rewrites parents of visible entries to match classified edges", () => {

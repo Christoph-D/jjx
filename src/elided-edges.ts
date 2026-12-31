@@ -198,10 +198,18 @@ export function classifyEdges(
     if (entry.parents.length > 1) {
       removeTransitiveEdges(classifiedEdges, parentMap, visibleIds);
     }
-    edges.set(id, classifiedEdges);
+    edges.set(id, sortMissingEdgesLast(classifiedEdges));
   }
 
   return { edges, visibleIds, parentMap, reachableVisibleFrom };
+}
+
+function sortMissingEdgesLast(edges: ClassifiedEdge[]): ClassifiedEdge[] {
+  const nonMissing = edges.filter((edge) => edge.edgeType !== "missing");
+  if (nonMissing.length === edges.length) {
+    return edges;
+  }
+  return [...nonMissing, ...edges.filter((edge) => edge.edgeType === "missing")];
 }
 
 function resolveExternalEdges(
