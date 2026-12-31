@@ -1,5 +1,33 @@
+import type { Frame, Locator } from "@playwright/test";
 import { test, expect } from "./base-test";
 import { getParents } from "../test-repo";
+
+async function closeRebaseMenu(graphFrame: Frame) {
+  await graphFrame
+    .locator("body")
+    .press("Escape")
+    .catch(() => {});
+}
+
+async function dragAndClickRebaseMenuItem(
+  graphFrame: Frame,
+  source: Locator,
+  target: Locator,
+  submenuAction: string,
+  itemAction: string,
+) {
+  const submenu = graphFrame.locator(`[data-action="${submenuAction}"]`);
+  const item = graphFrame.locator(`[data-action="${itemAction}"]`);
+  await expect(async () => {
+    await closeRebaseMenu(graphFrame);
+    await source.dragTo(target);
+    await expect(submenu).toBeVisible();
+    await submenu.hover({ timeout: 2000 });
+    await expect(item).toBeVisible();
+    await item.click();
+    await expect(submenu).toBeHidden();
+  }).toPass();
+}
 
 test("rebase commit onto another via drag and drop", async ({ graphFrame, testRepo }) => {
   await testRepo.commitFile("a.txt", "content a", "A");
@@ -12,15 +40,7 @@ test("rebase commit onto another via drag and drop", async ({ graphFrame, testRe
   const commitC = nodes.nth(1);
   const commitA = nodes.nth(3);
 
-  await commitC.dragTo(commitA);
-
-  const rebaseItem = graphFrame.locator('[data-action="rebase"]');
-  await expect(rebaseItem).toBeVisible();
-  await rebaseItem.hover();
-
-  const rebaseOntoItem = graphFrame.locator('[data-action="rebaseOnto"]');
-  await expect(rebaseOntoItem).toBeVisible();
-  await rebaseOntoItem.click();
+  await dragAndClickRebaseMenuItem(graphFrame, commitC, commitA, "rebase", "rebaseOnto");
 
   await expect(nodes).toHaveCount(5);
 
@@ -50,15 +70,7 @@ test("rebase multiple selected commits onto another via drag and drop", async ({
 
   // Drag the selected B onto D; because B is part of the {A, B} selection,
   // the rebase operates on both selected changes.
-  await commitB.dragTo(commitD);
-
-  const rebaseItem = graphFrame.locator('[data-action="rebase"]');
-  await expect(rebaseItem).toBeVisible();
-  await rebaseItem.hover();
-
-  const rebaseOntoItem = graphFrame.locator('[data-action="rebaseOnto"]');
-  await expect(rebaseOntoItem).toBeVisible();
-  await rebaseOntoItem.click();
+  await dragAndClickRebaseMenuItem(graphFrame, commitB, commitD, "rebase", "rebaseOnto");
 
   await expect(nodes).toHaveCount(6);
 
@@ -84,15 +96,7 @@ test("rebase after another commit via drag and drop", async ({ graphFrame, testR
   const commitC = nodes.nth(1);
   const commitA = nodes.nth(3);
 
-  await commitC.dragTo(commitA);
-
-  const rebaseItem = graphFrame.locator('[data-action="rebase"]');
-  await expect(rebaseItem).toBeVisible();
-  await rebaseItem.hover();
-
-  const rebaseAfterItem = graphFrame.locator('[data-action="rebaseAfter"]');
-  await expect(rebaseAfterItem).toBeVisible();
-  await rebaseAfterItem.click();
+  await dragAndClickRebaseMenuItem(graphFrame, commitC, commitA, "rebase", "rebaseAfter");
 
   await expect(nodes).toHaveCount(5);
 
@@ -113,15 +117,7 @@ test("rebase before another commit via drag and drop", async ({ graphFrame, test
   const commitC = nodes.nth(1);
   const commitB = nodes.nth(2);
 
-  await commitC.dragTo(commitB);
-
-  const rebaseItem = graphFrame.locator('[data-action="rebase"]');
-  await expect(rebaseItem).toBeVisible();
-  await rebaseItem.hover();
-
-  const rebaseBeforeItem = graphFrame.locator('[data-action="rebaseBefore"]');
-  await expect(rebaseBeforeItem).toBeVisible();
-  await rebaseBeforeItem.click();
+  await dragAndClickRebaseMenuItem(graphFrame, commitC, commitB, "rebase", "rebaseBefore");
 
   await expect(nodes).toHaveCount(5);
 
@@ -143,15 +139,7 @@ test("rebase commit with descendants onto another via drag and drop", async ({ g
   const commitC = nodes.nth(1);
   const commitA = nodes.nth(3);
 
-  await commitC.dragTo(commitA);
-
-  const rebaseWithDescendantsItem = graphFrame.locator('[data-action="rebaseWithDescendants"]');
-  await expect(rebaseWithDescendantsItem).toBeVisible();
-  await rebaseWithDescendantsItem.hover();
-
-  const rebaseOntoWithDescendantsItem = graphFrame.locator('[data-action="rebaseOntoWithDescendants"]');
-  await expect(rebaseOntoWithDescendantsItem).toBeVisible();
-  await rebaseOntoWithDescendantsItem.click();
+  await dragAndClickRebaseMenuItem(graphFrame, commitC, commitA, "rebaseWithDescendants", "rebaseOntoWithDescendants");
 
   await expect(nodes).toHaveCount(5);
 
@@ -177,15 +165,7 @@ test("rebase commit with descendants after another via drag and drop", async ({ 
   const commitC = nodes.nth(1);
   const commitA = nodes.nth(3);
 
-  await commitC.dragTo(commitA);
-
-  const rebaseWithDescendantsItem = graphFrame.locator('[data-action="rebaseWithDescendants"]');
-  await expect(rebaseWithDescendantsItem).toBeVisible();
-  await rebaseWithDescendantsItem.hover();
-
-  const rebaseAfterWithDescendantsItem = graphFrame.locator('[data-action="rebaseAfterWithDescendants"]');
-  await expect(rebaseAfterWithDescendantsItem).toBeVisible();
-  await rebaseAfterWithDescendantsItem.click();
+  await dragAndClickRebaseMenuItem(graphFrame, commitC, commitA, "rebaseWithDescendants", "rebaseAfterWithDescendants");
 
   await expect(nodes).toHaveCount(5);
 
@@ -210,15 +190,13 @@ test("rebase commit with descendants before another via drag and drop", async ({
   const commitC = nodes.nth(1);
   const commitA = nodes.nth(3);
 
-  await commitC.dragTo(commitA);
-
-  const rebaseWithDescendantsItem = graphFrame.locator('[data-action="rebaseWithDescendants"]');
-  await expect(rebaseWithDescendantsItem).toBeVisible();
-  await rebaseWithDescendantsItem.hover();
-
-  const rebaseBeforeWithDescendantsItem = graphFrame.locator('[data-action="rebaseBeforeWithDescendants"]');
-  await expect(rebaseBeforeWithDescendantsItem).toBeVisible();
-  await rebaseBeforeWithDescendantsItem.click();
+  await dragAndClickRebaseMenuItem(
+    graphFrame,
+    commitC,
+    commitA,
+    "rebaseWithDescendants",
+    "rebaseBeforeWithDescendants",
+  );
 
   await expect(nodes).toHaveCount(5);
 
@@ -248,13 +226,13 @@ test("add and remove parent of a merge via drag and drop and hide no-op actions"
   const rebaseRemoveParentItem = graphFrame.locator('[data-action="rebaseRemoveParentWithDescendants"]');
 
   await test.step("add parent turns the change into a merge with the drop target as an extra parent", async () => {
-    await commitC.dragTo(commitA);
-
-    await expect(rebaseWithDescendantsItem).toBeVisible();
-    await rebaseWithDescendantsItem.hover();
-
-    await expect(rebaseAddParentItem).toBeVisible();
-    await rebaseAddParentItem.click();
+    await dragAndClickRebaseMenuItem(
+      graphFrame,
+      commitC,
+      commitA,
+      "rebaseWithDescendants",
+      "rebaseAddParentWithDescendants",
+    );
 
     await expect(nodes).toHaveCount(5);
 
@@ -272,11 +250,13 @@ test("add and remove parent of a merge via drag and drop and hide no-op actions"
   await test.step("remove parent removes a parent of the merge", async () => {
     // C is now a merge with parents A and B. Drag C onto A (an existing parent).
     // Since C has >= 2 parents, "Remove Parent" removes A from C's parents.
-    await commitC.dragTo(commitA);
-    await expect(rebaseWithDescendantsItem).toBeVisible();
-    await rebaseWithDescendantsItem.hover();
-    await expect(rebaseRemoveParentItem).toBeVisible();
-    await rebaseRemoveParentItem.click();
+    await dragAndClickRebaseMenuItem(
+      graphFrame,
+      commitC,
+      commitA,
+      "rebaseWithDescendants",
+      "rebaseRemoveParentWithDescendants",
+    );
 
     await expect(nodes).toHaveCount(5);
 
@@ -292,16 +272,19 @@ test("add and remove parent of a merge via drag and drop and hide no-op actions"
 
   await test.step("dropping onto an existing parent hides the no-op actions", async () => {
     // Stack is A -> B -> C -> @. B is already the only parent of C.
-    await commitC.dragTo(commitB);
+    await expect(async () => {
+      await closeRebaseMenu(graphFrame);
+      await commitC.dragTo(commitB);
+      await expect(rebaseWithDescendantsItem).toBeVisible();
+      await rebaseWithDescendantsItem.hover({ timeout: 2000 });
 
-    await expect(rebaseWithDescendantsItem).toBeVisible();
-    await rebaseWithDescendantsItem.hover();
+      // Adding B as a parent of C is a no-op, so the entry should be hidden.
+      await expect(rebaseAddParentItem).toBeHidden();
 
-    // Adding B as a parent of C is a no-op, so the entry should be hidden.
-    await expect(rebaseAddParentItem).toBeHidden();
-
-    // C only has a single parent, so removing one would leave it with none;
-    // the entry must be hidden.
-    await expect(rebaseRemoveParentItem).toBeHidden();
+      // C only has a single parent, so removing one would leave it with none;
+      // the entry must be hidden.
+      await expect(rebaseRemoveParentItem).toBeHidden();
+      await expect(rebaseWithDescendantsItem).toBeVisible();
+    }).toPass();
   });
 });

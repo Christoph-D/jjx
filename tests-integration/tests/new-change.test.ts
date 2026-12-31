@@ -1,5 +1,15 @@
+import type { Page } from "@playwright/test";
 import { test, expect, handleEditor, mod, runCommand } from "./base-test";
 import { getParents } from "../test-repo";
+
+async function focusSCMInput(workbox: Page) {
+  const scmEditor = workbox.locator(".scm-view .scm-editor").first();
+  await expect(async () => {
+    await scmEditor.click({ timeout: 5000 });
+    const focused = await workbox.evaluate(() => !!document.activeElement?.closest(".scm-view .scm-editor"));
+    expect(focused).toBe(true);
+  }).toPass();
+}
 
 test("create new child change from context menu", async ({ graphFrame, testRepo }) => {
   await testRepo.commitFile("a.txt", "content a", "A");
@@ -64,8 +74,7 @@ test("create new change via command palette", async ({ graphFrame, testRepo, wor
   const nodes = graphFrame.locator("#nodes > div");
   await expect(nodes).toHaveCount(4);
 
-  const scmEditor = workbox.locator(".scm-view .scm-editor").first();
-  await scmEditor.click();
+  await focusSCMInput(workbox);
   await workbox.keyboard.type("C");
 
   await runCommand(workbox, "Create New Change");
@@ -86,8 +95,7 @@ test("commit change via SCM input box", async ({ graphFrame, testRepo, workbox }
   const nodes = graphFrame.locator("#nodes > div");
   await expect(nodes).toHaveCount(4);
 
-  const scmEditor = workbox.locator(".scm-view .scm-editor").first();
-  await scmEditor.click();
+  await focusSCMInput(workbox);
   await workbox.keyboard.type("C");
   await workbox.keyboard.press(`${mod}+Enter`);
 
@@ -123,8 +131,7 @@ test.describe("commitAction = new", () => {
     const nodes = graphFrame.locator("#nodes > div");
     await expect(nodes).toHaveCount(4);
 
-    const scmEditor = workbox.locator(".scm-view .scm-editor").first();
-    await scmEditor.click();
+    await focusSCMInput(workbox);
     await workbox.keyboard.type("C");
     await workbox.keyboard.press(`${mod}+Enter`);
 
@@ -157,8 +164,7 @@ test.describe("commitAction = new", () => {
     const nodes = graphFrame.locator("#nodes > div");
     await expect(nodes).toHaveCount(4);
 
-    const scmEditor = workbox.locator(".scm-view .scm-editor").first();
-    await scmEditor.click();
+    await focusSCMInput(workbox);
     await workbox.keyboard.type("some message");
     await workbox.keyboard.press(`Shift+${mod}+Enter`);
     await handleEditor(workbox, "some message", "edited message");
@@ -171,7 +177,7 @@ test.describe("commitAction = new", () => {
       expect(logEntries[0].description.trim()).toBe("edited message");
     }).toPass();
 
-    await scmEditor.click();
+    await focusSCMInput(workbox);
     await workbox.keyboard.press(`Shift+${mod}+Enter`);
     await handleEditor(workbox, "", "another edited message");
     await expect(nodes).toHaveCount(6);
