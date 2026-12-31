@@ -187,16 +187,8 @@ export function classifyEdges(
             classifiedEdges.push({ targetId: parentId, edgeType: "missing" });
             knownAncestors.add(parentId);
           }
-        } else if (entry.parents.length === 1) {
-          for (const edge of parentEdges) {
-            if (!knownAncestors.has(edge.targetId)) {
-              classifiedEdges.push(edge);
-              knownAncestors.add(edge.targetId);
-            }
-          }
         } else {
-          const indirectEdges = parentEdges.filter((e) => e.edgeType === "indirect");
-          for (const edge of indirectEdges) {
+          for (const edge of parentEdges) {
             if (!knownAncestors.has(edge.targetId)) {
               classifiedEdges.push(edge);
               knownAncestors.add(edge.targetId);

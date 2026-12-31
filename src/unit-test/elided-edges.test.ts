@@ -439,6 +439,25 @@ describe("elidedEdges", () => {
       ]);
     });
 
+    it("keeps missing edges from hidden parent branches on revealed merge commits", () => {
+      const entries: LogEntry[] = [
+        createEntry("A", [parentRef("M")]),
+        createEntry("M", [parentRef("P"), parentRef("V")], { immutable: true }),
+        createEntry("P", [parentRef("B"), parentRef("X")], { immutable: true }),
+        createEntry("V", [parentRef("B")], { immutable: true, remote_bookmarks: [rb("main")] }),
+        createEntry("B", [], { immutable: true, remote_bookmarks: [rb("base")] }),
+      ];
+
+      const base = classifyEdges(entries);
+      assert.deepStrictEqual(base.edges.get("A"), [{ targetId: "M", edgeType: "direct" }]);
+
+      const revealed = classifyEdges(entries, { revealedIds: new Set(["M"]) });
+      assert.deepStrictEqual(revealed.edges.get("M"), [
+        { targetId: "V", edgeType: "direct" },
+        { targetId: "X", edgeType: "missing" },
+      ]);
+    });
+
     it("reveals hidden entries when requested", () => {
       const entries: LogEntry[] = [
         createEntry("A", [parentRef("P")]),
