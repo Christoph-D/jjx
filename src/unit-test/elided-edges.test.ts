@@ -439,6 +439,26 @@ describe("elidedEdges", () => {
       ]);
     });
 
+    it("replaces indirect edge with direct edge for merge of direct and indirect ancestor", () => {
+      const entries: LogEntry[] = [
+        createEntry("M1", [parentRef("P"), parentRef("C")], {
+          immutable: true,
+          remote_bookmarks: [rb("main")],
+        }),
+        createEntry("M2", [parentRef("C"), parentRef("P")], {
+          immutable: true,
+          remote_bookmarks: [rb("topic")],
+        }),
+        createEntry("P", [parentRef("C")], { immutable: true }),
+        createEntry("C", [], { immutable: true, remote_bookmarks: [rb("base")] }),
+      ];
+
+      const { edges } = classifyEdges(entries);
+
+      assert.deepStrictEqual(edges.get("M1"), [{ targetId: "C", edgeType: "direct" }]);
+      assert.deepStrictEqual(edges.get("M2"), [{ targetId: "C", edgeType: "direct" }]);
+    });
+
     it("keeps missing edges from hidden parent branches on revealed merge commits", () => {
       const entries: LogEntry[] = [
         createEntry("A", [parentRef("M")]),

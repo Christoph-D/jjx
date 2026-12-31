@@ -171,15 +171,20 @@ export function classifyEdges(
     const id = getUniqueEntryId(entry);
     const classifiedEdges: ClassifiedEdge[] = [];
     const knownAncestors = new Set<string>();
+    let sawIndirectEdge = false;
 
     for (const parent of entry.parents) {
       const parentId = getParentUniqueId(parent);
 
       if (visibleIds.has(parentId)) {
-        if (!knownAncestors.has(parentId)) {
-          classifiedEdges.push({ targetId: parentId, edgeType: "direct" });
-          knownAncestors.add(parentId);
+        if (knownAncestors.has(parentId)) {
+          const existingIndex = classifiedEdges.findIndex((edge) => edge.targetId === parentId);
+          if (existingIndex !== -1) {
+            classifiedEdges.splice(existingIndex, 1);
+          }
         }
+        classifiedEdges.push({ targetId: parentId, edgeType: "direct" });
+        knownAncestors.add(parentId);
       } else if (ancestorOfVisible.has(parentId)) {
         const parentEdges = resolveExternalEdges(parentId, visibleIds, parentMap, externalEdgesCache);
         if (parentEdges.every((e) => e.edgeType === "missing")) {
@@ -192,6 +197,9 @@ export function classifyEdges(
             if (!knownAncestors.has(edge.targetId)) {
               classifiedEdges.push(edge);
               knownAncestors.add(edge.targetId);
+              if (edge.edgeType === "indirect") {
+                sawIndirectEdge = true;
+              }
             }
           }
         }
@@ -204,7 +212,7 @@ export function classifyEdges(
     }
 
     if (entry.parents.length > 1) {
-      removeTransitiveEdges(classifiedEdges, parentMap, visibleIds);
+      removeTransitiveEdges(classifiedEdges, parentMap, visibleIds, sawIndirectEdge);
     }
     edges.set(id, sortMissingEdgesLast(classifiedEdges));
   }
@@ -307,8 +315,9 @@ function removeTransitiveEdges(
   edges: ClassifiedEdge[],
   parentMap: Map<string, string[]>,
   visibleIds: Set<string>,
+  hasIndirectEdge: boolean = edges.some((edge) => edge.edgeType === "indirect"),
 ): void {
-  if (!edges.some((edge) => edge.edgeType === "indirect")) {
+  if (!hasIndirectEdge) {
     return;
   }
 
