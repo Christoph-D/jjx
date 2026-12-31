@@ -761,7 +761,38 @@ export async function clickGraphMenuItem(graphFrame: Frame, target: Locator, act
     await closeGraphMenu(graphFrame);
     await target.click({ button: "right" });
     await expect(item).toBeVisible();
-    await item.click();
+    await graphFrame.evaluate((action) => {
+      const w = window as Window & {
+        __graphMenuClicks?: Record<string, number>;
+        __graphMenuClickCapture?: boolean;
+      };
+      w.__graphMenuClicks = { ...w.__graphMenuClicks, [action]: 0 };
+      if (w.__graphMenuClickCapture) {
+        return;
+      }
+      w.__graphMenuClickCapture = true;
+      window.addEventListener(
+        "click",
+        (event) => {
+          const menuItem = event.target instanceof Element ? event.target.closest("[data-action]") : null;
+          const clickedAction = menuItem?.getAttribute("data-action");
+          if (clickedAction) {
+            w.__graphMenuClicks = {
+              ...w.__graphMenuClicks,
+              [clickedAction]: (w.__graphMenuClicks?.[clickedAction] ?? 0) + 1,
+            };
+          }
+        },
+        true,
+      );
+    }, action);
+    await item.click({ timeout: 5000 });
+    expect(
+      await graphFrame.evaluate((action) => {
+        const w = window as Window & { __graphMenuClicks?: Record<string, number> };
+        return w.__graphMenuClicks?.[action] ?? 0;
+      }, action),
+    ).toBeGreaterThan(0);
     await expect(item).toBeHidden();
   }).toPass();
 }
