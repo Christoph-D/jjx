@@ -1,5 +1,12 @@
 # Change Log
 
+## 1.19.0
+
+### New Features
+
+- **Expand elided commits** - Click an elided (`~`) node in the graph view to reveal the hidden commits. The "Elide
+  Immutable Commits" action clears all local expansions
+
 ## 1.18.1
 
 ### Bug Fixes
