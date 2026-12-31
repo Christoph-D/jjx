@@ -1,6 +1,14 @@
 import path from "path";
 import fs from "fs";
-import { test, expect, TestRepo, clickPillMenuItem, canonicalPath, expectClipboard } from "./base-test";
+import {
+  test,
+  expect,
+  TestRepo,
+  clickPillMenuItem,
+  clickDialogButton,
+  canonicalPath,
+  expectClipboard,
+} from "./base-test";
 
 test.describe("auto-update disabled", () => {
   test.use({ customSettings: { "jjx.autoUpdateStaleWorkspace": false } });
@@ -96,8 +104,7 @@ test("workspace pill context menu", async ({ graphFrame, testRepo, workbox, elec
     const dialog = workbox.locator(".monaco-dialog-box");
     await expect(dialog).toBeVisible();
     await expect(dialog).toContainText('forget the workspace "workspace2"');
-    await dialog.getByRole("button", { name: "Forget Workspace" }).click();
-    await expect(dialog).not.toBeVisible();
+    await clickDialogButton(workbox, "Forget Workspace");
 
     await expect(workspace2Pill).not.toBeVisible();
     expect(fs.existsSync(workspace2Path)).toBe(true);
@@ -123,9 +130,7 @@ test("workspace pill context menu", async ({ graphFrame, testRepo, workbox, elec
     await expect(workspace2Pill).toBeVisible();
 
     await clickPillMenuItem(graphFrame, workspace2Pill, "Forget Workspace and Delete Directory");
-    await expect(dialog).toBeVisible();
-    await dialog.getByRole("button", { name: "Forget and Delete" }).click();
-    await expect(dialog).not.toBeVisible();
+    await clickDialogButton(workbox, "Forget and Delete");
 
     await expect(() => {
       expect(fs.existsSync(workspace2Path)).toBe(false);
@@ -145,8 +150,7 @@ test("workspace pill context menu", async ({ graphFrame, testRepo, workbox, elec
     const dialog = workbox.locator(".monaco-dialog-box");
     await expect(dialog).toBeVisible();
     await expect(dialog).toContainText('The root path of workspace "workspace2" could not be determined');
-    await dialog.getByRole("button", { name: "Forget Workspace" }).click();
-    await expect(dialog).not.toBeVisible();
+    await clickDialogButton(workbox, "Forget Workspace");
 
     await expect(workspace2Pill).not.toBeVisible();
     const workspaces = await testRepo.jjCommand(["workspace", "list"]);

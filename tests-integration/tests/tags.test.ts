@@ -1,4 +1,11 @@
-import { test, expect, clickPillMenuItem, clickGraphMenuItem } from "./base-test";
+import {
+  test,
+  expect,
+  clickPillMenuItem,
+  clickGraphMenuItem,
+  clickDialogButton,
+  fillAndSubmitInput,
+} from "./base-test";
 
 test("create and delete tag from context menu", async ({ graphFrame, testRepo, workbox }) => {
   await testRepo.commitFile("test.txt", "content", "test commit");
@@ -10,11 +17,7 @@ test("create and delete tag from context menu", async ({ graphFrame, testRepo, w
 
   const createTagViaContextMenu = async (name: string) => {
     await clickGraphMenuItem(graphFrame, commitNode.locator('[data-role="change-id"]'), "createTag");
-
-    const input = workbox.locator("input").first();
-    await input.waitFor({ state: "visible" });
-    await input.fill(name);
-    await workbox.keyboard.press("Enter");
+    await fillAndSubmitInput(workbox, name);
   };
 
   await createTagViaContextMenu("test-tag");
@@ -36,7 +39,7 @@ test("create and delete tag from context menu", async ({ graphFrame, testRepo, w
 
   const dialog = workbox.locator(".monaco-dialog-box");
   await expect(dialog).toContainText("test-tag");
-  await dialog.getByRole("button", { name: "Delete Tag" }).click();
+  await clickDialogButton(workbox, "Delete Tag");
 
   await expect(tagPill).not.toBeVisible();
 
@@ -45,7 +48,7 @@ test("create and delete tag from context menu", async ({ graphFrame, testRepo, w
   await clickPillMenuItem(graphFrame, specialTagPill, "Delete Tag");
 
   await expect(dialog).toContainText("#special");
-  await dialog.getByRole("button", { name: "Delete Tag" }).click();
+  await clickDialogButton(workbox, "Delete Tag");
 
   await expect(specialTagPill).not.toBeVisible();
 

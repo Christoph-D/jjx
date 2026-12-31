@@ -1,7 +1,14 @@
-import { test as base, expect, newTestRepo, waitForSCMView, mod, type TestRepo } from "./base-test";
+import {
+  test as base,
+  expect,
+  newTestRepo,
+  waitForSCMView,
+  mod,
+  addSubmoduleAndBumpItsPointer,
+  ADD_SUBMODULE,
+  BUMP_SUBMODULE,
+} from "./base-test";
 import type { Locator, Page } from "@playwright/test";
-import { execFile } from "child_process";
-import { promisify } from "util";
 import * as fs from "fs";
 import * as os from "os";
 import * as path from "path";
@@ -10,62 +17,7 @@ import * as path from "path";
 // repository. jj imports the git commits on its next run and lists a submodule pointer change
 // as a single entry that looks like a modified file.
 
-const execFileAsync = promisify(execFile);
-
-// git >= 2.38 refuses `submodule add`/`submodule update` with a local path unless the file
-// protocol is allowed explicitly. The identity flags keep commits working on machines without
-// a configured git user.
-const GIT_CONFIG_ARGS = [
-  "-c",
-  "protocol.file.allow=always",
-  "-c",
-  "user.name=test",
-  "-c",
-  "user.email=test@example.com",
-];
-
-async function git(cwd: string, args: string[]): Promise<void> {
-  await execFileAsync("git", [...GIT_CONFIG_ARGS, ...args], { cwd });
-}
-
 const FILE_ACTIONS = ["View as Diff", "Open File", "Open File at Revision", "Open File in Working Copy"];
-
-const ADD_SUBMODULE = "super: add submodule";
-const BUMP_SUBMODULE = "super: bump submodule";
-
-// Adds a git submodule and bumps its pointer in a follow-up commit that also modifies README.md.
-async function addSubmoduleAndBumpItsPointer(testRepo: TestRepo): Promise<void> {
-  const superPath = testRepo.repoPath;
-  const childPath = path.join(path.dirname(superPath), "child");
-
-  await fs.promises.mkdir(childPath, { recursive: true });
-  await git(childPath, ["init", "-q"]);
-  await fs.promises.writeFile(path.join(childPath, "file.txt"), "v1\n");
-  await git(childPath, ["add", "."]);
-  await git(childPath, ["commit", "-q", "-m", "child: v1"]);
-
-  // The superproject needs an initial commit before a submodule can be added.
-  await git(superPath, ["checkout", "-q", "-b", "main"]);
-  await fs.promises.writeFile(path.join(superPath, "README.md"), "hi\n");
-  await git(superPath, ["add", "."]);
-  await git(superPath, ["commit", "-q", "-m", "super: initial"]);
-  await git(superPath, ["submodule", "add", "-q", "../child", "child"]);
-  await git(superPath, ["commit", "-q", "-m", ADD_SUBMODULE]);
-
-  // Bump the submodule pointer alongside a regular file change in the same commit.
-  await fs.promises.appendFile(path.join(childPath, "file.txt"), "v2\n");
-  await git(childPath, ["commit", "-q", "-a", "-m", "child: v2"]);
-  await git(superPath, ["submodule", "update", "-q", "--remote", "child"]);
-  await fs.promises.appendFile(path.join(superPath, "README.md"), "more\n");
-  await git(superPath, ["add", "."]);
-  await git(superPath, ["commit", "-q", "-m", BUMP_SUBMODULE]);
-
-  // Any jj command imports the git commits. jj's own snapshot ignores submodules, so the
-  // entry surfaces under the parent commit only.
-  await testRepo.jjCommand(["status"]);
-  const summary = await testRepo.jjCommand(["diff", "-r", "@-", "--summary"]);
-  expect(summary.stdout.trim().split("\n").sort()).toEqual(["M README.md", "M child"]);
-}
 
 const test = base.extend({
   testRepo: [

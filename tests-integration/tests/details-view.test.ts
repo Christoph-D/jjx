@@ -1,4 +1,4 @@
-import { test, expect, mod, findDetailsFrame, expectClipboard } from "./base-test";
+import { test, expect, mod, findDetailsFrame, expectClipboard, graphPaneHeader } from "./base-test";
 import { changeIdFromLogEntry, formatChangeIdShort, maxChangeIdPrefixLength } from "../../src/utils.js";
 
 test("details view shows the selected change and follows the graph selection", async ({
@@ -15,10 +15,10 @@ test("details view shows the selected change and follows the graph selection", a
   const nodes = graphFrame.locator("#nodes > div");
   await expect(nodes).toHaveCount(4); // @, commit B, commit A, root
 
-  const graphPaneHeader = scmView.locator(".pane-header", { hasText: "JJ Graph" }).first();
-  const detailsButton = graphPaneHeader.getByRole("button", { name: "Show Details of Selected Change" });
-  const fetchButton = graphPaneHeader.getByRole("button", { name: /Fetch from Default Remote/ });
-  const undoButton = graphPaneHeader.getByRole("button", { name: "Undo", exact: true });
+  const graphPane = graphPaneHeader(scmView);
+  const detailsButton = graphPane.getByRole("button", { name: "Show Details of Selected Change" });
+  const fetchButton = graphPane.getByRole("button", { name: /Fetch from Default Remote/ });
+  const undoButton = graphPane.getByRole("button", { name: "Undo", exact: true });
 
   await test.step("info button is the left-most button in the graph toolbar", async () => {
     await expect(async () => {

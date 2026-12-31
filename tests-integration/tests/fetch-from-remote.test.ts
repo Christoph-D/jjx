@@ -1,4 +1,12 @@
-import { test, expect, newTestRepo, runCommand } from "./base-test";
+import {
+  test,
+  expect,
+  addRemoteRepo,
+  clickGraphPaneSubmenuItem,
+  graphPaneHeader,
+  runCommand,
+  selectQuickPickOption,
+} from "./base-test";
 import path from "path";
 
 test("fetch from selected remote, default remote, and all remotes", async ({
@@ -7,50 +15,12 @@ test("fetch from selected remote, default remote, and all remotes", async ({
   testRepo,
   workbox,
 }) => {
-  const originPath = path.join(testRepo.repoPath, "origin");
-  const remoteBPath = path.join(testRepo.repoPath, "remote-b");
-  const originRepo = await newTestRepo(originPath);
-  const remoteBRepo = await newTestRepo(remoteBPath);
-
-  await testRepo.jjCommand(["git", "remote", "add", "origin", "origin"]);
-  await testRepo.jjCommand(["git", "remote", "add", "remote-b", "remote-b"]);
+  const originRepo = await addRemoteRepo(testRepo, "origin", { path: path.join(testRepo.repoPath, "origin") });
+  const remoteBRepo = await addRemoteRepo(testRepo, "remote-b", { path: path.join(testRepo.repoPath, "remote-b") });
 
   await expect(graphFrame.locator("#nodes > div")).toHaveCount(2);
 
-  const graphPaneHeader = scmView.locator(".pane-header", { hasText: "JJ Graph" }).first();
-
-  const clickSubmenuItem = async (text: string) => {
-    const contextView = workbox.locator(".context-view");
-    await expect(async () => {
-      if (await contextView.isVisible()) {
-        await workbox.keyboard.press("Escape");
-        await expect(contextView).toBeHidden();
-      }
-      await graphPaneHeader.getByRole("button", { name: /Fetch & Push\.\.\./ }).click();
-      await expect(contextView).toBeVisible();
-      const item = workbox
-        .getByRole("menuitem", {
-          name: new RegExp(`^${text.replace(/\./g, "\\.")}$`),
-        })
-        .first();
-      await expect(item).toBeVisible();
-      // We can't use click() because VS Code inserts a deliberate 100ms delay before
-      // registering click handlers on the submenu items.
-      // There is no change in the DOM to wait for, so we have to use the keyboard to bypass
-      // the click handler. Retrying the full interaction handles the case where polling or
-      // file watchers cause the context menu to re-render and detach menu items. The hover
-      // needs a timeout because it waits forever when the menu item disappears mid-action.
-      await item.hover({ timeout: 2000 });
-      await workbox.keyboard.press("Enter");
-      await expect(contextView).toBeHidden();
-    }).toPass();
-  };
-
-  const selectQuickPickOption = async (label: string) => {
-    const option = workbox.getByRole("option", { name: label, exact: true }).first();
-    await expect(option).toBeVisible();
-    await option.click();
-  };
+  const graphPane = graphPaneHeader(scmView);
 
   // === Part 1: Fetch from selected remote via submenu ===
 
@@ -63,9 +33,9 @@ test("fetch from selected remote, default remote, and all remotes", async ({
   if (process.platform === "darwin") {
     await runCommand(workbox, "Fetch from Selected Remote");
   } else {
-    await clickSubmenuItem("Fetch from Selected Remote...");
+    await clickGraphPaneSubmenuItem(workbox, scmView, "Fetch from Selected Remote...");
   }
-  await selectQuickPickOption("origin");
+  await selectQuickPickOption(workbox, "origin");
 
   await expect(async () => {
     expect(await testRepo.hasRemoteBookmark("bookmark-origin-1", "origin")).toBe(true);
@@ -77,7 +47,7 @@ test("fetch from selected remote, default remote, and all remotes", async ({
   await originRepo.commitFile("origin2.txt", "origin content 2", "origin commit 2");
   await originRepo.jjCommand(["bookmark", "create", "bookmark-origin-2"]);
 
-  await graphPaneHeader.getByRole("button", { name: /Fetch from Default Remote/ }).click();
+  await graphPane.getByRole("button", { name: /Fetch from Default Remote/ }).click();
 
   await expect(async () => {
     expect(await testRepo.hasRemoteBookmark("bookmark-origin-2", "origin")).toBe(true);
@@ -95,7 +65,7 @@ test("fetch from selected remote, default remote, and all remotes", async ({
   if (process.platform === "darwin") {
     await runCommand(workbox, "Fetch from All Remotes");
   } else {
-    await clickSubmenuItem("Fetch from All Remotes");
+    await clickGraphPaneSubmenuItem(workbox, scmView, "Fetch from All Remotes");
   }
 
   await expect(async () => {

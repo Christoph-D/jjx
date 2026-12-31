@@ -1,6 +1,5 @@
 import type { Page } from "@playwright/test";
-import { test, expect, handleEditor, mod, runCommand, clickGraphMenuItem } from "./base-test";
-import { getParents } from "../test-repo";
+import { test, expect, handleEditor, mod, runCommand, clickGraphMenuItem, expectParents } from "./base-test";
 
 async function focusSCMInput(workbox: Page) {
   const scmEditor = workbox.locator(".scm-view .scm-editor").first();
@@ -24,10 +23,7 @@ test("create new child change from context menu", async ({ graphFrame, testRepo 
 
   await expect(nodes).toHaveCount(5);
 
-  await expect(async () => {
-    const logEntries = await testRepo.log();
-    expect(getParents(logEntries, "@")).toEqual(["A"]);
-  }).toPass();
+  await expectParents(testRepo, { "@": ["A"] });
 });
 
 test("create new change with multiple parents via toolbar", async ({ graphFrame, testRepo, workbox }) => {
@@ -53,13 +49,7 @@ test("create new change with multiple parents via toolbar", async ({ graphFrame,
 
   await expect(nodes).toHaveCount(5);
 
-  await expect(async () => {
-    const logEntries = await testRepo.log();
-    const parents = getParents(logEntries, "@");
-    expect(parents).toHaveLength(2);
-    expect(parents).toContain("B");
-    expect(parents).toContain("C");
-  }).toPass();
+  await expectParents(testRepo, { "@": ["B", "C"] }, { sort: true });
 });
 
 test("create new change via command palette", async ({ graphFrame, testRepo, workbox }) => {

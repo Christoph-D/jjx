@@ -1,4 +1,4 @@
-import { test, expect, runCommand } from "./base-test";
+import { test, expect, runCommand, graphPaneHeader } from "./base-test";
 
 test("elided commits appear when ancestors are immutable and respect settings", async ({ graphFrame, testRepo }) => {
   await testRepo.commitFile("a.txt", "content a", "commit A");
@@ -48,9 +48,9 @@ test("single click expands one squiggle, double click and right click do not", a
   const nodes = graphFrame.locator("#nodes > div");
   const selectedNodes = graphFrame.locator("#nodes > div[data-selected]");
   const squiggle = graphFrame.locator('#nodes > div[data-change-id^="~"]');
-  const graphPaneHeader = scmView.locator(".pane-header", { hasText: "JJ Graph" }).first();
-  const showButton = graphPaneHeader.getByRole("button", { name: "Show Elided Commits" });
-  const elideButton = graphPaneHeader.getByRole("button", { name: "Elide Immutable Commits" });
+  const graphPane = graphPaneHeader(scmView);
+  const showButton = graphPane.getByRole("button", { name: "Show Elided Commits" });
+  const elideButton = graphPane.getByRole("button", { name: "Elide Immutable Commits" });
 
   await expect(nodes).toHaveCount(3); // @, commit C, elided B/A/root
   await expect(squiggle).toBeVisible();
@@ -116,8 +116,8 @@ test("clicking a squiggle for a missing parent temporarily increases the log lim
 
   const nodes = graphFrame.locator("#nodes > div");
   const squiggle = graphFrame.locator('#nodes > div[data-change-id^="~"]');
-  const graphPaneHeader = scmView.locator(".pane-header", { hasText: "JJ Graph" }).first();
-  const elideButton = graphPaneHeader.getByRole("button", { name: "Elide Immutable Commits" });
+  const graphPane = graphPaneHeader(scmView);
+  const elideButton = graphPane.getByRole("button", { name: "Elide Immutable Commits" });
   await expect(nodes).toHaveCount(3); // @, commit C, missing B
   await expect(squiggle).toBeVisible();
 

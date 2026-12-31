@@ -14,8 +14,9 @@ export { expect };
 import path from "path";
 import os from "os";
 import fs from "fs";
-import { execSync, spawn, type ChildProcess } from "child_process";
-import { TestRepo, newTestRepo } from "../test-repo";
+import { execFile, execSync, spawn, type ChildProcess } from "child_process";
+import { promisify } from "util";
+import { TestRepo, newTestRepo, getParents, type NewTestRepoOptions } from "../test-repo";
 
 export { TestRepo, newTestRepo };
 
@@ -328,6 +329,102 @@ export const test = base.extend<TestFixtures, WorkerFixtures>({
   },
 });
 
+const execFileAsync = promisify(execFile);
+
+const GIT_CONFIG_ARGS = [
+  "-c",
+  "protocol.file.allow=always",
+  "-c",
+  "user.name=test",
+  "-c",
+  "user.email=test@example.com",
+];
+
+export async function git(cwd: string, args: string[]): Promise<void> {
+  await execFileAsync("git", [...GIT_CONFIG_ARGS, ...args], { cwd });
+}
+
+export const ADD_SUBMODULE = "super: add submodule";
+export const BUMP_SUBMODULE = "super: bump submodule";
+
+// Adds a git submodule and bumps its pointer in a follow-up commit that also modifies README.md.
+export async function addSubmoduleAndBumpItsPointer(testRepo: TestRepo): Promise<void> {
+  const superPath = testRepo.repoPath;
+  const childPath = path.join(path.dirname(superPath), "child");
+
+  await fs.promises.mkdir(childPath, { recursive: true });
+  await git(childPath, ["init", "-q"]);
+  await fs.promises.writeFile(path.join(childPath, "file.txt"), "v1\n");
+  await git(childPath, ["add", "."]);
+  await git(childPath, ["commit", "-q", "-m", "child: v1"]);
+
+  // The superproject needs an initial commit before a submodule can be added.
+  await git(superPath, ["checkout", "-q", "-b", "main"]);
+  await fs.promises.writeFile(path.join(superPath, "README.md"), "hi\n");
+  await git(superPath, ["add", "."]);
+  await git(superPath, ["commit", "-q", "-m", "super: initial"]);
+  await git(superPath, ["submodule", "add", "-q", "../child", "child"]);
+  await git(superPath, ["commit", "-q", "-m", ADD_SUBMODULE]);
+
+  // Bump the submodule pointer alongside a regular file change in the same commit.
+  await fs.promises.appendFile(path.join(childPath, "file.txt"), "v2\n");
+  await git(childPath, ["commit", "-q", "-a", "-m", "child: v2"]);
+  await git(superPath, ["submodule", "update", "-q", "--remote", "child"]);
+  await fs.promises.appendFile(path.join(superPath, "README.md"), "more\n");
+  await git(superPath, ["add", "."]);
+  await git(superPath, ["commit", "-q", "-m", BUMP_SUBMODULE]);
+
+  // Any jj command imports the git commits. jj's own snapshot ignores submodules, so the
+  // entry surfaces under the parent commit only.
+  await testRepo.jjCommand(["status"]);
+  const summary = await testRepo.jjCommand(["diff", "-r", "@-", "--summary"]);
+  expect(summary.stdout.trim().split("\n").sort()).toEqual(["M README.md", "M child"]);
+}
+
+export async function addRemoteRepo(
+  testRepo: TestRepo,
+  remoteName: string,
+  options: NewTestRepoOptions & { path?: string } = {},
+): Promise<TestRepo> {
+  const remotePath = options.path ?? path.join(path.dirname(testRepo.repoPath), remoteName);
+  const remoteRepo = await newTestRepo(remotePath, { colocate: options.colocate, jjPath: options.jjPath });
+  await testRepo.jjCommand(["git", "remote", "add", remoteName, remotePath]);
+  return remoteRepo;
+}
+
+export function graphPaneHeader(scmView: Locator): Locator {
+  return scmView.locator(".pane-header", { hasText: "JJ Graph" }).first();
+}
+
+export function opLogPaneHeader(scmView: Locator): Locator {
+  return scmView.locator(".pane-header", { hasText: "Operation Log" }).first();
+}
+
+export async function expectParents(
+  testRepo: TestRepo,
+  expected: Record<string, string[]>,
+  options: { sort?: boolean } = {},
+) {
+  await expect(async () => {
+    const logEntries = await testRepo.log();
+    for (const [description, parents] of Object.entries(expected)) {
+      const actual = getParents(logEntries, description);
+      expect(options.sort ? [...actual].sort() : actual).toEqual(parents);
+    }
+  }).toPass();
+}
+
+export async function expectChangedFiles(testRepo: TestRepo, expected: string[], rev?: string) {
+  await expect(async () => {
+    const args = ["diff", "--name-only"];
+    if (rev) {
+      args.push("-r", rev);
+    }
+    const result = await testRepo.jjCommand(args);
+    expect(result.stdout.trim().split("\n").filter(Boolean)).toEqual(expected);
+  }).toPass();
+}
+
 export function canonicalPath(filepath: string): string {
   try {
     return fs.realpathSync.native(filepath);
@@ -370,6 +467,48 @@ export async function openFile(workbox: Page, fileName: string): Promise<Locator
     await expect(workbox.locator(".tab.active")).toContainText(path.basename(fileName));
   }).toPass();
   return editor;
+}
+
+export async function fillAndSubmitInput(workbox: Page, value: string) {
+  const input = workbox.locator("input").first();
+  await input.waitFor({ state: "visible" });
+  await input.fill(value);
+  await workbox.keyboard.press("Enter");
+}
+
+export async function clickTreeItemAction(item: Locator, actionName: string) {
+  const button = item.getByRole("button", { name: actionName });
+  await expect(async () => {
+    await item.scrollIntoViewIfNeeded();
+    await item.hover({ timeout: 2000 });
+    await expect(button).toBeVisible();
+    await button.click({ timeout: 5000 });
+  }).toPass();
+}
+
+export async function clickDialogButton(workbox: Page, name: string | RegExp) {
+  const dialog = workbox.locator(".monaco-dialog-box");
+  await expect(dialog).toBeVisible();
+  await dialog.getByRole("button", { name }).click();
+  await expect(dialog).not.toBeVisible();
+}
+
+/**
+ * The close (X) button of an editor tab. Since VS Code 1.114 the button is a "Tab actions"
+ * toolbar item whose only stable handle is its accessible name ("Close (Ctrl+W)", with a
+ * platform-specific keybinding); older builds render an element with class `tab-close`.
+ */
+export function tabCloseButton(tab: Locator): Locator {
+  return tab.getByRole("button", { name: /^Close/ }).or(tab.locator(".tab-close"));
+}
+
+/**
+ * Closes the active editor tab through its close button. Ctrl+W does not reach the workbench while
+ * focus is inside a webview such as the Details view.
+ */
+export async function closeActiveTab(workbox: Page): Promise<void> {
+  const activeTab = workbox.locator(".tab.active");
+  await tabCloseButton(activeTab).click();
 }
 
 export async function readClipboard(electronApp: ElectronApplication): Promise<string> {
@@ -417,6 +556,24 @@ export async function findDetailsFrame(workbox: Page): Promise<Frame> {
     throw new Error("Details frame not ready");
   }).toPass();
   return detailsFrame!;
+}
+
+export async function findSplitFrame(workbox: Page): Promise<Frame> {
+  let splitFrame: Frame | undefined;
+  await expect(async () => {
+    for (const frame of workbox.frames()) {
+      try {
+        if ((await frame.locator(".splitRoot").count()) > 0) {
+          splitFrame = frame;
+          return;
+        }
+      } catch {
+        // The frame can be mid-navigation while the webview (re)loads; just try the next.
+      }
+    }
+    throw new Error("Split view frame not ready");
+  }).toPass();
+  return splitFrame!;
 }
 
 export async function waitForSCMView(
@@ -480,6 +637,62 @@ function exactText(text: string) {
   return new RegExp(`^${text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}$`);
 }
 
+export async function clickGraphPaneSubmenuItem(workbox: Page, scmView: Locator, text: string) {
+  const graphPane = graphPaneHeader(scmView);
+  const contextView = workbox.locator(".context-view");
+  await expect(async () => {
+    if (await contextView.isVisible()) {
+      await workbox.keyboard.press("Escape");
+      await expect(contextView).toBeHidden();
+    }
+    await graphPane.getByRole("button", { name: /Fetch & Push\.\.\./ }).click();
+    await expect(contextView).toBeVisible();
+    const item = workbox
+      .getByRole("menuitem", {
+        name: new RegExp(`^${text.replace(/\./g, "\\.")}$`),
+      })
+      .first();
+    await expect(item).toBeVisible();
+    // We can't use click() because VS Code inserts a deliberate 100ms delay before
+    // registering click handlers on the submenu items.
+    // There is no change in the DOM to wait for, so we have to use the keyboard to bypass
+    // the click handler. Retrying the full interaction handles the case where polling or
+    // file watchers cause the context menu to re-render and detach menu items. The hover
+    // needs a timeout because it waits forever when the menu item disappears mid-action.
+    await item.hover({ timeout: 2000 });
+    await workbox.keyboard.press("Enter");
+    await expect(contextView).toBeHidden();
+  }).toPass();
+}
+
+export async function selectQuickPickOption(workbox: Page, label: string) {
+  const option = workbox.getByRole("option", { name: label, exact: true }).first();
+  await expect(option).toBeVisible();
+  await option.click();
+}
+
+export async function expectPillMenuItems(
+  graphFrame: Frame,
+  pill: Locator,
+  expected: { visible: string[]; hidden?: string[] },
+) {
+  await expect(async () => {
+    await pill.click({ button: "right" });
+    const menu = graphFrame.locator("#pill-context-menu");
+    await expect(menu).toBeVisible();
+    for (const text of expected.visible) {
+      await expect(menu.locator("[data-action]").filter({ hasText: exactText(text) })).toBeVisible();
+    }
+    for (const text of expected.hidden ?? []) {
+      await expect(menu.locator("[data-action]").filter({ hasText: exactText(text) })).not.toBeVisible({
+        timeout: 2_000,
+      });
+    }
+    await graphFrame.locator("body").click({ position: { x: 1, y: 20 } });
+    await expect(menu).not.toBeVisible();
+  }).toPass();
+}
+
 export async function clickPillMenuItem(graphFrame: Frame, pill: Locator, text: string) {
   await expect(async () => {
     await pill.click({ button: "right" });
@@ -513,7 +726,7 @@ export async function clickFileMenuItem(graphFrame: Frame, file: Locator, text: 
   }).toPass();
 }
 
-async function closeGraphMenu(graphFrame: Frame) {
+export async function closeGraphMenu(graphFrame: Frame) {
   await graphFrame
     .locator("body")
     .press("Escape")

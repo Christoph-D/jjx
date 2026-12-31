@@ -1,4 +1,4 @@
-import { test, expect, clickGraphMenuItem } from "./base-test";
+import { test, expect, clickGraphMenuItem, clickDialogButton } from "./base-test";
 import { getParents } from "../test-repo";
 import { changeIdFromLogEntry, formatChangeIdShort, maxChangeIdPrefixLength } from "../../src/utils.js";
 
@@ -23,7 +23,7 @@ test("abandon changes via context menu", async ({ graphFrame, testRepo, workbox 
     await expect(dialog).toBeVisible();
     await expect(dialog).toContainText("Are you sure you want to abandon 2 changes?");
 
-    await dialog.getByRole("button", { name: "Abandon" }).click();
+    await clickDialogButton(workbox, "Abandon");
 
     await expect(nodes).toHaveCount(3);
 
@@ -71,9 +71,7 @@ test("abandon changes via context menu", async ({ graphFrame, testRepo, workbox 
     await expect(dialog).toContainText(`Are you sure you want to abandon change "${changeBShort}"?`);
     await expect(dialog).toContainText("→ Second commit");
 
-    await dialog.getByRole("button", { name: "Abandon" }).click();
-
-    await expect(dialog).not.toBeVisible();
+    await clickDialogButton(workbox, "Abandon");
 
     await expect(nodes).toHaveCount(4);
 

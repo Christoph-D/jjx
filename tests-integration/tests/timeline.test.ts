@@ -1,4 +1,4 @@
-import { test, expect, openFile, expectClipboard, newTestRepo, type TestRepo } from "./base-test";
+import { test, expect, openFile, expectClipboard, newTestRepo, closeActiveTab, type TestRepo } from "./base-test";
 import type { Locator, Page } from "@playwright/test";
 import fs from "fs";
 import os from "os";
@@ -52,16 +52,6 @@ const timelineHeader = (workbox: Page): Locator =>
 /** The view's Refresh button, which shows on hover. */
 const timelineRefresh = (workbox: Page): Locator =>
   timelineHeader(workbox).locator(".action-label[aria-label='Refresh']");
-
-/**
- * Closes the active editor tab through its close button. Ctrl+W does not reach the workbench while
- * focus is inside a webview such as the Details view.
- */
-async function closeActiveTab(workbox: Page): Promise<void> {
-  const activeTab = workbox.locator(".tab.active");
-  const closeButton = activeTab.getByRole("button", { name: /^Close/ }).or(activeTab.locator(".tab-close"));
-  await closeButton.click();
-}
 
 /** The view's scroll position; rows scrolled out of view may still be rendered, so it is the reliable measure. */
 const scrollOffset = (timeline: Locator): Promise<number> =>

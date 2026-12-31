@@ -1,15 +1,4 @@
-import type { Locator } from "@playwright/test";
-import { test, expect } from "./base-test";
-
-async function clickTreeItemAction(item: Locator, actionName: string) {
-  const button = item.getByRole("button", { name: actionName });
-  await expect(async () => {
-    await item.scrollIntoViewIfNeeded();
-    await item.hover({ timeout: 2000 });
-    await expect(button).toBeVisible();
-    await button.click({ timeout: 5000 });
-  }).toPass();
-}
+import { test, expect, clickTreeItemAction } from "./base-test";
 
 test("undo and restore operations from the operation log tree view", async ({ graphFrame, opLog, testRepo }) => {
   await testRepo.commitFile("a.txt", "content a", "A");

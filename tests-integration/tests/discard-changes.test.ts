@@ -1,4 +1,4 @@
-import { test, expect, waitForSCMView } from "./base-test";
+import { test, expect, waitForSCMView, clickTreeItemAction, clickDialogButton, expectChangedFiles } from "./base-test";
 
 test("discard changes for a single file and an entire resource group via inline buttons", async ({
   graphFrame,
@@ -19,17 +19,8 @@ test("discard changes for a single file and an entire resource group via inline 
     await expect(aFileItems).toHaveCount(2);
     const aFileItem = aFileItems.first();
     await expect(aFileItem).toBeVisible();
-    await aFileItem.hover();
-
-    const discardButton = aFileItem.getByRole("button", { name: "Discard Changes" });
-    await expect(discardButton).toBeVisible();
-    await discardButton.click();
-
-    const dialog = workbox.locator(".monaco-dialog-box");
-    await expect(dialog).toBeVisible();
-
-    const confirmDiscard = dialog.getByRole("button", { name: "Discard" });
-    await confirmDiscard.click();
+    await clickTreeItemAction(aFileItem, "Discard Changes");
+    await clickDialogButton(workbox, "Discard");
 
     const scmTree = workbox.getByRole("tree", { name: "Source Control Management" });
     await expect(scmTree.getByRole("treeitem", { name: /^a\.txt/ })).toHaveCount(1);
@@ -54,17 +45,8 @@ test("discard changes for a single file and an entire resource group via inline 
 
     const workingCopyItem = scmView.getByRole("treeitem", { name: "Working Copy" });
     await expect(workingCopyItem).toBeVisible();
-    await workingCopyItem.hover();
-
-    const discardButton = workingCopyItem.getByRole("button", { name: "Discard Changes" });
-    await expect(discardButton).toBeVisible();
-    await discardButton.click();
-
-    const dialog = workbox.locator(".monaco-dialog-box");
-    await expect(dialog).toBeVisible();
-
-    const confirmDiscard = dialog.getByRole("button", { name: "Discard" });
-    await confirmDiscard.click();
+    await clickTreeItemAction(workingCopyItem, "Discard Changes");
+    await clickDialogButton(workbox, "Discard");
 
     const scmTree = workbox.getByRole("tree", { name: "Source Control Management" });
     await expect(scmTree.getByRole("treeitem", { name: /^a\.txt/ })).toHaveCount(1);
@@ -75,9 +57,6 @@ test("discard changes for a single file and an entire resource group via inline 
       expect(content).toBe("original");
     }).toPass();
 
-    await expect(async () => {
-      const diffResult = await testRepo.jjCommand(["diff", "--name-only"]);
-      expect(diffResult.stdout.trim()).toBe("");
-    }).toPass();
+    await expectChangedFiles(testRepo, []);
   });
 });

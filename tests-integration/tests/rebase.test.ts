@@ -1,13 +1,4 @@
-import type { Frame } from "@playwright/test";
-import { test, expect, dragAndClickGraphMenuItem } from "./base-test";
-import { getParents } from "../test-repo";
-
-async function closeRebaseMenu(graphFrame: Frame) {
-  await graphFrame
-    .locator("body")
-    .press("Escape")
-    .catch(() => {});
-}
+import { test, expect, dragAndClickGraphMenuItem, closeGraphMenu, expectParents } from "./base-test";
 
 test("rebase commit onto another via drag and drop", async ({ graphFrame, testRepo }) => {
   await testRepo.commitFile("a.txt", "content a", "A");
@@ -24,10 +15,9 @@ test("rebase commit onto another via drag and drop", async ({ graphFrame, testRe
 
   await expect(nodes).toHaveCount(5);
 
-  await expect(async () => {
-    const logEntries = await testRepo.log();
-    expect(getParents(logEntries, "C")).toEqual(["A"]);
-  }).toPass();
+  await expectParents(testRepo, {
+    C: ["A"],
+  });
 });
 
 test("rebase multiple selected commits onto another via drag and drop", async ({ graphFrame, testRepo }) => {
@@ -56,13 +46,12 @@ test("rebase multiple selected commits onto another via drag and drop", async ({
 
   // Before: root -> A -> B -> C -> D -> @
   // After:  root -> C -> D -> @, with D -> A -> B branching off of D.
-  await expect(async () => {
-    const logEntries = await testRepo.log();
-    expect(getParents(logEntries, "A")).toEqual(["D"]);
-    expect(getParents(logEntries, "B")).toEqual(["A"]);
-    expect(getParents(logEntries, "D")).toEqual(["C"]);
-    expect(getParents(logEntries, "@")).toEqual(["D"]);
-  }).toPass();
+  await expectParents(testRepo, {
+    A: ["D"],
+    B: ["A"],
+    D: ["C"],
+    "@": ["D"],
+  });
 });
 
 test("rebase after another commit via drag and drop", async ({ graphFrame, testRepo }) => {
@@ -80,10 +69,9 @@ test("rebase after another commit via drag and drop", async ({ graphFrame, testR
 
   await expect(nodes).toHaveCount(5);
 
-  await expect(async () => {
-    const logEntries = await testRepo.log();
-    expect(getParents(logEntries, "B")).toEqual(["C"]);
-  }).toPass();
+  await expectParents(testRepo, {
+    B: ["C"],
+  });
 });
 
 test("rebase before another commit via drag and drop", async ({ graphFrame, testRepo }) => {
@@ -101,11 +89,10 @@ test("rebase before another commit via drag and drop", async ({ graphFrame, test
 
   await expect(nodes).toHaveCount(5);
 
-  await expect(async () => {
-    const logEntries = await testRepo.log();
-    expect(getParents(logEntries, "C")).toEqual(["A"]);
-    expect(getParents(logEntries, "B")).toEqual(["C"]);
-  }).toPass();
+  await expectParents(testRepo, {
+    C: ["A"],
+    B: ["C"],
+  });
 });
 
 test("rebase commit with descendants onto another via drag and drop", async ({ graphFrame, testRepo }) => {
@@ -126,12 +113,11 @@ test("rebase commit with descendants onto another via drag and drop", async ({ g
   // Before: A -> B -> C -> @
   // After:  A --> B
   //           \-> C -> @
-  await expect(async () => {
-    const logEntries = await testRepo.log();
-    expect(getParents(logEntries, "@")).toEqual(["C"]);
-    expect(getParents(logEntries, "C")).toEqual(["A"]);
-    expect(getParents(logEntries, "B")).toEqual(["A"]);
-  }).toPass();
+  await expectParents(testRepo, {
+    "@": ["C"],
+    C: ["A"],
+    B: ["A"],
+  });
 });
 
 test("rebase commit with descendants after another via drag and drop", async ({ graphFrame, testRepo }) => {
@@ -151,12 +137,11 @@ test("rebase commit with descendants after another via drag and drop", async ({ 
 
   // Before: A -> B -> C -> @
   // After:  A -> C -> @ -> B
-  await expect(async () => {
-    const logEntries = await testRepo.log();
-    expect(getParents(logEntries, "B")).toEqual(["@"]);
-    expect(getParents(logEntries, "@")).toEqual(["C"]);
-    expect(getParents(logEntries, "C")).toEqual(["A"]);
-  }).toPass();
+  await expectParents(testRepo, {
+    B: ["@"],
+    "@": ["C"],
+    C: ["A"],
+  });
 });
 
 test("rebase commit with descendants before another via drag and drop", async ({ graphFrame, testRepo }) => {
@@ -176,12 +161,11 @@ test("rebase commit with descendants before another via drag and drop", async ({
 
   // Before: A -> B -> C -> @
   // After:  C -> @ -> A -> B
-  await expect(async () => {
-    const logEntries = await testRepo.log();
-    expect(getParents(logEntries, "B")).toEqual(["A"]);
-    expect(getParents(logEntries, "A")).toEqual(["@"]);
-    expect(getParents(logEntries, "@")).toEqual(["C"]);
-  }).toPass();
+  await expectParents(testRepo, {
+    B: ["A"],
+    A: ["@"],
+    "@": ["C"],
+  });
 });
 
 test("add and remove parent of a merge via drag and drop and hide no-op actions", async ({ graphFrame, testRepo }) => {
@@ -213,12 +197,15 @@ test("add and remove parent of a merge via drag and drop and hide no-op actions"
     // Before: A -> B -> C -> @
     // After:  C is rebased onto its existing parents plus A, becoming a merge of B and A.
     //         @ stays a child of C.
-    await expect(async () => {
-      const logEntries = await testRepo.log();
-      expect(getParents(logEntries, "C").sort()).toEqual(["A", "B"]);
-      expect(getParents(logEntries, "@")).toEqual(["C"]);
-      expect(getParents(logEntries, "B")).toEqual(["A"]);
-    }).toPass();
+    await expectParents(
+      testRepo,
+      {
+        "@": ["C"],
+        B: ["A"],
+        C: ["A", "B"],
+      },
+      { sort: true },
+    );
   });
 
   await test.step("remove parent removes a parent of the merge", async () => {
@@ -235,11 +222,10 @@ test("add and remove parent of a merge via drag and drop and hide no-op actions"
     await expect(nodes).toHaveCount(5);
 
     // Before: C is a merge of A and B. After: A is removed, C is left with only B.
-    await expect(async () => {
-      const logEntries = await testRepo.log();
-      expect(getParents(logEntries, "C")).toEqual(["B"]);
-      expect(getParents(logEntries, "@")).toEqual(["C"]);
-    }).toPass();
+    await expectParents(testRepo, {
+      C: ["B"],
+      "@": ["C"],
+    });
   });
 
   const commitB = nodes.nth(2);
@@ -247,7 +233,7 @@ test("add and remove parent of a merge via drag and drop and hide no-op actions"
   await test.step("dropping onto an existing parent hides the no-op actions", async () => {
     // Stack is A -> B -> C -> @. B is already the only parent of C.
     await expect(async () => {
-      await closeRebaseMenu(graphFrame);
+      await closeGraphMenu(graphFrame);
       await commitC.dragTo(commitB);
       await expect(rebaseWithDescendantsItem).toBeVisible();
       await rebaseWithDescendantsItem.hover({ timeout: 2000 });

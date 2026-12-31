@@ -1,4 +1,4 @@
-import { test, expect, waitForSCMView } from "./base-test";
+import { test, expect, waitForSCMView, clickTreeItemAction, clickDialogButton } from "./base-test";
 import * as fs from "fs";
 import * as path from "path";
 
@@ -51,10 +51,7 @@ test("untracked files appear in the Untracked Files section and can be tracked o
   }).toPass();
 
   const trackFileItem = scmView.getByRole("treeitem", { name: /^track\.bin/ });
-  await trackFileItem.hover();
-  const trackButton = trackFileItem.getByRole("button", { name: "Track This File" });
-  await expect(trackButton).toBeVisible();
-  await trackButton.click();
+  await clickTreeItemAction(trackFileItem, "Track This File");
 
   // Tracking removes the file from the Untracked Files section (the other
   // entries stay), and the file is now tracked.
@@ -73,14 +70,8 @@ test("untracked files appear in the Untracked Files section and can be tracked o
   // jj operation, so the operation id is unchanged. Without an explicit
   // refresh the entry would stay stale.
   const deleteFileItem = scmView.getByRole("treeitem", { name: /^delete\.bin/ });
-  await deleteFileItem.hover();
-  const deleteButton = deleteFileItem.getByRole("button", { name: "Delete This File" });
-  await expect(deleteButton).toBeVisible();
-  await deleteButton.click();
-
-  const dialog = workbox.locator(".monaco-dialog-box");
-  await expect(dialog).toBeVisible();
-  await dialog.getByRole("button", { name: "Delete" }).click();
+  await clickTreeItemAction(deleteFileItem, "Delete This File");
+  await clickDialogButton(workbox, "Delete");
 
   await expect(async () => {
     const fileList = await testRepo.jjCommand(["file", "list"]);
@@ -94,11 +85,9 @@ test("untracked files appear in the Untracked Files section and can be tracked o
   // Deleting the untracked directory removes it and its contents from disk.
   // The confirmation message refers to a directory, not a file.
   const deleteDirItem = scmView.getByRole("treeitem", { name: /^deletedir/ });
-  await deleteDirItem.hover();
-  const deleteDirButton = deleteDirItem.getByRole("button", { name: "Delete This File" });
-  await expect(deleteDirButton).toBeVisible();
-  await deleteDirButton.click();
+  await clickTreeItemAction(deleteDirItem, "Delete This File");
 
+  const dialog = workbox.locator(".monaco-dialog-box");
   await expect(dialog).toBeVisible();
   await expect(dialog.getByText(/untracked directory/)).toBeVisible();
   await dialog.getByRole("button", { name: "Delete" }).click();

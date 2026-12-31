@@ -1,5 +1,14 @@
-import { test, expect, mod, handleEditor, findDetailsFrame } from "./base-test";
-import type { Frame } from "@playwright/test";
+import {
+  test,
+  expect,
+  mod,
+  handleEditor,
+  findDetailsFrame,
+  fillAndSubmitInput,
+  findSplitFrame,
+  expectParents,
+  clickDialogButton,
+} from "./base-test";
 import { getParents } from "../test-repo";
 import { changeIdFromLogEntry, formatChangeIdShort, maxChangeIdPrefixLength } from "../../src/utils.js";
 
@@ -196,8 +205,7 @@ test("Delete abandons the selected changes like the context menu", async ({ grap
     await expect(commitB).toHaveAttribute("data-selected");
     await workbox.keyboard.press("Delete");
     await expect(dialog).toBeVisible();
-    await dialog.getByRole("button", { name: "Abandon" }).click();
-    await expect(dialog).not.toBeVisible();
+    await clickDialogButton(workbox, "Abandon");
 
     await expect(nodes).toHaveCount(4);
     await expect(async () => {
@@ -221,8 +229,7 @@ test("Delete abandons the selected changes like the context menu", async ({ grap
     const dialog = workbox.locator(".monaco-dialog-box");
     await expect(dialog).toBeVisible();
     await expect(dialog).toContainText("Are you sure you want to abandon 2 changes?");
-    await dialog.getByRole("button", { name: "Abandon" }).click();
-    await expect(dialog).not.toBeVisible();
+    await clickDialogButton(workbox, "Abandon");
 
     await expect(nodes).toHaveCount(2); // @, root
     await expect(async () => {
@@ -251,9 +258,7 @@ test("Enter opens the selected changes", async ({ graphFrame, testRepo, workbox 
 
     // A new empty working copy is created on top of B (the previous empty
     // working copy is abandoned), so the graph keeps 4 rows.
-    await expect(async () => {
-      expect(getParents(await testRepo.log(), "@")).toEqual(["B"]);
-    }).toPass();
+    await expectParents(testRepo, { "@": ["B"] });
     await expect(nodes).toHaveCount(4);
   });
 
@@ -263,18 +268,14 @@ test("Enter opens the selected changes", async ({ graphFrame, testRepo, workbox 
 
     // Had a new change been created, the working copy's parent would be the
     // abandoned (descriptionless) previous working copy instead of B.
-    await expect(async () => {
-      expect(getParents(await testRepo.log(), "@")).toEqual(["B"]);
-    }).toPass();
+    await expectParents(testRepo, { "@": ["B"] });
   });
 
   await test.step("Enter on another change moves the new change there", async () => {
     await nodes.nth(2).click(); // A
     await workbox.keyboard.press("Enter");
 
-    await expect(async () => {
-      expect(getParents(await testRepo.log(), "@")).toEqual(["A"]);
-    }).toPass();
+    await expectParents(testRepo, { "@": ["A"] });
     await expect(nodes).toHaveCount(4);
   });
 
@@ -288,10 +289,7 @@ test("Enter opens the selected changes", async ({ graphFrame, testRepo, workbox 
 
     await workbox.keyboard.press("Enter");
 
-    await expect(async () => {
-      const parents = getParents(await testRepo.log(), "@");
-      expect(parents.sort()).toEqual(["A", "B"]);
-    }).toPass();
+    await expectParents(testRepo, { "@": ["A", "B"] }, { sort: true });
   });
 });
 
@@ -327,9 +325,7 @@ test("letter shortcuts act on the single selected change", async ({ graphFrame, 
 
     // The empty working copy moves on top of commit A (the previous empty
     // working copy is abandoned), so the graph keeps 5 rows.
-    await expect(async () => {
-      expect(getParents(await testRepo.log(), "@")).toEqual(["commit A"]);
-    }).toPass();
+    await expectParents(testRepo, { "@": ["commit A"] });
     await expect(nodes).toHaveCount(5);
   });
 
@@ -353,8 +349,9 @@ test("letter shortcuts act on the single selected change", async ({ graphFrame, 
     // abandoned), leaving @, commit B, commit A, root. Commit B now carries the
     // description the "d" step gave it.
     await expect(async () => {
-      expect(getParents(await testRepo.log(), "@")).toEqual(["Described via keyboard"]);
-      const wc = (await testRepo.log()).find((e) => e.current_working_copy);
+      const logEntries = await testRepo.log();
+      expect(getParents(logEntries, "@")).toEqual(["Described via keyboard"]);
+      const wc = logEntries.find((e) => e.current_working_copy);
       expect(wc?.description.trim()).toBe("commit C");
     }).toPass();
     await expect(nodes).toHaveCount(4);
@@ -364,10 +361,7 @@ test("letter shortcuts act on the single selected change", async ({ graphFrame, 
     await selectNode(1); // commit B
     await workbox.keyboard.press("b");
 
-    const input = workbox.locator("input").first();
-    await input.waitFor({ state: "visible" });
-    await input.fill("keyboard-bookmark");
-    await workbox.keyboard.press("Enter");
+    await fillAndSubmitInput(workbox, "keyboard-bookmark");
 
     await expect(nodes.nth(1).locator('[data-bookmark="keyboard-bookmark"]')).toBeVisible();
     expect(await testRepo.getBookmark("keyboard-bookmark")).toBeDefined();
@@ -377,10 +371,7 @@ test("letter shortcuts act on the single selected change", async ({ graphFrame, 
     await selectNode(2); // commit A
     await workbox.keyboard.press("t");
 
-    const input = workbox.locator("input").first();
-    await input.waitFor({ state: "visible" });
-    await input.fill("keyboard-tag");
-    await workbox.keyboard.press("Enter");
+    await fillAndSubmitInput(workbox, "keyboard-tag");
 
     await expect(nodes.nth(2).locator('[data-tag="keyboard-tag"]')).toBeVisible();
     expect(await testRepo.getTag("keyboard-tag")).toBeDefined();
@@ -390,27 +381,14 @@ test("letter shortcuts act on the single selected change", async ({ graphFrame, 
     await selectNode(1); // commit B
     await workbox.keyboard.press("s");
 
-    let splitFrame: Frame | undefined;
-    await expect(async () => {
-      for (const frame of workbox.frames()) {
-        try {
-          if ((await frame.locator(".splitRoot").count()) > 0) {
-            splitFrame = frame;
-            return;
-          }
-        } catch {
-          // The frame can be mid-navigation while the webview (re)loads; just try the next.
-        }
-      }
-      throw new Error("Split view frame not ready");
-    }).toPass();
+    const splitFrame = await findSplitFrame(workbox);
 
-    await expect(splitFrame!.locator(".splitHeaderDescription")).toHaveText("Described via keyboard");
-    await expect(splitFrame!.locator(".splitFile")).toHaveCount(1);
+    await expect(splitFrame.locator(".splitHeaderDescription")).toHaveText("Described via keyboard");
+    await expect(splitFrame.locator(".splitFile")).toHaveCount(1);
 
     // Cancelling leaves the repository untouched.
     const before = await testRepo.log();
-    await splitFrame!.getByRole("button", { name: "Cancel" }).click();
+    await splitFrame.getByRole("button", { name: "Cancel" }).click();
     await expect(workbox.locator(".tab", { hasText: /^Split / })).toBeHidden();
     const after = await testRepo.log();
     expect(after.map((e) => [e.change_id, e.commit_id, e.description])).toEqual(
@@ -435,9 +413,10 @@ test.describe("double click action set to edit", () => {
     // The working copy moves to B (the previous empty working copy is
     // abandoned), like a double click with the "edit" action.
     await expect(async () => {
-      const entry = (await testRepo.log()).find((e) => e.description.trim() === "B");
+      const logEntries = await testRepo.log();
+      const entry = logEntries.find((e) => e.description.trim() === "B");
       expect(entry?.current_working_copy).toBe(true);
-      expect(getParents(await testRepo.log(), "@")).toEqual(["A"]);
+      expect(getParents(logEntries, "@")).toEqual(["A"]);
     }).toPass();
   });
 });

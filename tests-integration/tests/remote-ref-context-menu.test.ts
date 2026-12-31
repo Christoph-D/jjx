@@ -1,12 +1,17 @@
-import { test, expect, newTestRepo, clickPillMenuItem, clickRemoteRefMenuItem, type TestRepo } from "./base-test";
-import path from "path";
+import {
+  test,
+  expect,
+  addRemoteRepo,
+  clickPillMenuItem,
+  clickRemoteRefMenuItem,
+  clickDialogButton,
+  type TestRepo,
+} from "./base-test";
 
 async function setupRemotes(testRepo: TestRepo, ...names: string[]) {
   const repos: Record<string, TestRepo> = {};
   for (const name of names) {
-    const remotePath = path.join(path.dirname(testRepo.repoPath), name);
-    repos[name] = await newTestRepo(remotePath);
-    await testRepo.jjCommand(["git", "remote", "add", name, remotePath]);
+    repos[name] = await addRemoteRepo(testRepo, name);
   }
   return repos;
 }
@@ -66,8 +71,7 @@ test("remote ref pill context menus", async ({ graphFrame, testRepo, workbox }) 
 
     await expect(dialog).toBeVisible();
     await expect(dialog).toContainText('delete the bookmark "my-bookmark" from "remote-a"');
-    await dialog.getByRole("button", { name: "Delete from remote-a" }).click();
-    await expect(dialog).not.toBeVisible();
+    await clickDialogButton(workbox, "Delete from remote-a");
 
     await expect(remotePill).not.toBeVisible();
     await expect(async () => {
@@ -108,8 +112,7 @@ test("remote ref pill context menus", async ({ graphFrame, testRepo, workbox }) 
 
     await expect(dialog).toBeVisible();
     await expect(dialog).toContainText('delete the tag "my-tag" from "remote-b"');
-    await dialog.getByRole("button", { name: "Delete from remote-b" }).click();
-    await expect(dialog).not.toBeVisible();
+    await clickDialogButton(workbox, "Delete from remote-b");
 
     await expect(remotePill).not.toBeVisible();
     await expect(async () => {

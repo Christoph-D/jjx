@@ -1,6 +1,15 @@
-import { test, expect, handleEditor, clickGraphMenuItem } from "./base-test";
+import {
+  test,
+  expect,
+  handleEditor,
+  clickGraphMenuItem,
+  findSplitFrame,
+  expectParents,
+  tabCloseButton,
+  clickDialogButton,
+} from "./base-test";
 import type { Frame, Locator, Page } from "@playwright/test";
-import { getParents, type TestRepo } from "../test-repo";
+import type { TestRepo } from "../test-repo";
 
 /**
  * Right-clicks `node` in the graph, picks "Split..." and returns the frame of the
@@ -11,21 +20,7 @@ async function openSplitView(workbox: Page, graphFrame: Frame, node: Locator): P
   // (compact style, narrow sidebar), which opens the pill's own menu instead.
   await clickGraphMenuItem(graphFrame, node.locator("[data-role='change-id']"), "split");
 
-  let splitFrame: Frame | undefined;
-  await expect(async () => {
-    for (const frame of workbox.frames()) {
-      try {
-        if ((await frame.locator(".splitRoot").count()) > 0) {
-          splitFrame = frame;
-          return;
-        }
-      } catch {
-        // The frame can be mid-navigation while the webview (re)loads; just try the next.
-      }
-    }
-    throw new Error("Split view frame not ready");
-  }).toPass();
-  return splitFrame!;
+  return findSplitFrame(workbox);
 }
 
 /**
@@ -62,15 +57,6 @@ function splitFileRow(frame: Frame, path: string): Locator {
 /** Expands a file's hunk list by clicking its chevron; files start collapsed in the split view. */
 async function expandSplitFile(row: Locator): Promise<void> {
   await row.locator(".splitFileRow > .splitChevron").click();
-}
-
-/**
- * The close (X) button of an editor tab. Since VS Code 1.114 the button is a "Tab actions"
- * toolbar item whose only stable handle is its accessible name ("Close (Ctrl+W)", with a
- * platform-specific keybinding); older builds render an element with class `tab-close`.
- */
-function tabCloseButton(tab: Locator): Locator {
-  return tab.getByRole("button", { name: /^Close/ }).or(tab.locator(".tab-close"));
 }
 
 async function changeIdFor(testRepo: TestRepo, description: string): Promise<string> {
@@ -174,12 +160,11 @@ test("partial split of a multi-file multi-hunk commit with tri-state checkboxes"
 
   await expect(nodes).toHaveCount(6);
 
-  await expect(async () => {
-    const logEntries = await testRepo.log();
-    expect(getParents(logEntries, "Selected part")).toEqual(["Base"]);
-    expect(getParents(logEntries, "Remaining part")).toEqual(["Selected part"]);
-    expect(getParents(logEntries, "Child")).toEqual(["Remaining part"]);
-  }).toPass();
+  await expectParents(testRepo, {
+    "Selected part": ["Base"],
+    "Remaining part": ["Selected part"],
+    Child: ["Remaining part"],
+  });
 
   const selected = await changeIdFor(testRepo, "Selected part");
   const remaining = await changeIdFor(testRepo, "Remaining part");
@@ -426,12 +411,11 @@ test("splitting with an empty selection creates an empty commit on either side",
 
     await expect(nodes).toHaveCount(5);
 
-    await expect(async () => {
-      const logEntries = await testRepo.log();
-      expect(getParents(logEntries, "Nothing selected")).toEqual(["Base"]);
-      expect(getParents(logEntries, "Everything remaining")).toEqual(["Nothing selected"]);
-      expect(getParents(logEntries, "@")).toEqual(["Everything remaining"]);
-    }).toPass();
+    await expectParents(testRepo, {
+      "Nothing selected": ["Base"],
+      "Everything remaining": ["Nothing selected"],
+      "@": ["Everything remaining"],
+    });
 
     const emptyFirst = (await testRepo.log()).find((e) => e.description.trim() === "Nothing selected");
     expect(emptyFirst).toBeDefined();
@@ -459,12 +443,11 @@ test("splitting with an empty selection creates an empty commit on either side",
 
     // This step's commit sits on top of the previous step's split result, so its
     // parent is "Everything remaining" rather than "Base".
-    await expect(async () => {
-      const logEntries = await testRepo.log();
-      expect(getParents(logEntries, "All selected")).toEqual(["Everything remaining"]);
-      expect(getParents(logEntries, "All remaining")).toEqual(["All selected"]);
-      expect(getParents(logEntries, "@")).toEqual(["All remaining"]);
-    }).toPass();
+    await expectParents(testRepo, {
+      "All selected": ["Everything remaining"],
+      "All remaining": ["All selected"],
+      "@": ["All remaining"],
+    });
 
     const emptySecond = (await testRepo.log()).find((e) => e.description.trim() === "All remaining");
     expect(emptySecond).toBeDefined();
@@ -531,8 +514,7 @@ test("closing and cancelling the split view", async ({ graphFrame, testRepo, wor
       const dialog = workbox.locator(".monaco-dialog-box");
       await expect(dialog).toBeVisible();
       await expect(dialog).toContainText("Apply the split with the current selection?");
-      await dialog.getByRole("button", { name: "Discard" }).click();
-      await expect(dialog).not.toBeVisible();
+      await clickDialogButton(workbox, "Discard");
       await expect(splitTab).toBeHidden();
     }
 
@@ -589,8 +571,7 @@ test("closing and cancelling the split view", async ({ graphFrame, testRepo, wor
     const dialog = workbox.locator(".monaco-dialog-box");
     await expect(dialog).toBeVisible();
     await expect(dialog).toContainText("Apply the split with the current selection?");
-    await dialog.getByRole("button", { name: "Apply Split" }).click();
-    await expect(dialog).not.toBeVisible();
+    await clickDialogButton(workbox, "Apply Split");
     await expect(splitTab).toBeHidden();
 
     await handleEditor(workbox, "", "Applied part");
@@ -598,12 +579,11 @@ test("closing and cancelling the split view", async ({ graphFrame, testRepo, wor
 
     await expect(nodes).toHaveCount(5);
 
-    await expect(async () => {
-      const logEntries = await testRepo.log();
-      expect(getParents(logEntries, "Applied part")).toEqual(["Base"]);
-      expect(getParents(logEntries, "Remaining part")).toEqual(["Applied part"]);
-      expect(getParents(logEntries, "@")).toEqual(["Remaining part"]);
-    }).toPass();
+    await expectParents(testRepo, {
+      "Applied part": ["Base"],
+      "Remaining part": ["Applied part"],
+      "@": ["Remaining part"],
+    });
 
     expect(await diffSummary(testRepo, await changeIdFor(testRepo, "Applied part"))).toBe("M f1.txt");
     expect(await diffSummary(testRepo, await changeIdFor(testRepo, "Remaining part"))).toBe("A f2.txt");
@@ -694,12 +674,11 @@ test("renamed and conflicted files only offer whole-file checkboxes", async ({ g
 
   await expect(nodes).toHaveCount(6);
 
-  await expect(async () => {
-    const logEntries = await testRepo.log();
-    expect(getParents(logEntries, "Leaves first")).toEqual(["B"]);
-    expect(getParents(logEntries, "Leaves rest")).toEqual(["Leaves first"]);
-    expect(getParents(logEntries, "@")).toEqual(["Leaves rest"]);
-  }).toPass();
+  await expectParents(testRepo, {
+    "Leaves first": ["B"],
+    "Leaves rest": ["Leaves first"],
+    "@": ["Leaves rest"],
+  });
 
   const first = (await testRepo.log()).find((e) => e.description.trim() === "Leaves first");
   expect(first).toBeDefined();
@@ -762,12 +741,11 @@ test("special file entries split via their dedicated checkboxes", async ({ graph
 
     await expect(nodes).toHaveCount(6);
 
-    await expect(async () => {
-      const logEntries = await testRepo.log();
-      expect(getParents(logEntries, "Keep add")).toEqual(["Add doomed"]);
-      expect(getParents(logEntries, "Keep deletion")).toEqual(["Keep add"]);
-      expect(getParents(logEntries, "@")).toEqual(["Keep deletion"]);
-    }).toPass();
+    await expectParents(testRepo, {
+      "Keep add": ["Add doomed"],
+      "Keep deletion": ["Keep add"],
+      "@": ["Keep deletion"],
+    });
 
     const keepAdd = await changeIdFor(testRepo, "Keep add");
     const keepDeletion = await changeIdFor(testRepo, "Keep deletion");
@@ -831,12 +809,11 @@ test("special file entries split via their dedicated checkboxes", async ({ graph
 
     // This step's commit sits on top of the previous step's split result, so its
     // parent is "Keep deletion" rather than "Base".
-    await expect(async () => {
-      const logEntries = await testRepo.log();
-      expect(getParents(logEntries, "Keep all but n1")).toEqual(["Keep deletion"]);
-      expect(getParents(logEntries, "Add n1")).toEqual(["Keep all but n1"]);
-      expect(getParents(logEntries, "@")).toEqual(["Add n1"]);
-    }).toPass();
+    await expectParents(testRepo, {
+      "Keep all but n1": ["Keep deletion"],
+      "Add n1": ["Keep all but n1"],
+      "@": ["Add n1"],
+    });
 
     const withoutN1 = await changeIdFor(testRepo, "Keep all but n1");
     const withN1 = await changeIdFor(testRepo, "Add n1");
@@ -899,12 +876,11 @@ test("special file entries split via their dedicated checkboxes", async ({ graph
 
     await expect(nodes).toHaveCount(11);
 
-    await expect(async () => {
-      const logEntries = await testRepo.log();
-      expect(getParents(logEntries, "Edit only")).toEqual(["Add old"]);
-      expect(getParents(logEntries, "Rename rest")).toEqual(["Edit only"]);
-      expect(getParents(logEntries, "@")).toEqual(["Rename rest"]);
-    }).toPass();
+    await expectParents(testRepo, {
+      "Edit only": ["Add old"],
+      "Rename rest": ["Edit only"],
+      "@": ["Rename rest"],
+    });
 
     const editOnly = await changeIdFor(testRepo, "Edit only");
     const renameRest = await changeIdFor(testRepo, "Rename rest");
@@ -983,20 +959,18 @@ test.describe("with immutable commits visible", () => {
       const dialog = workbox.locator(".monaco-dialog-box");
       await expect(dialog).toBeVisible();
       await expect(dialog).toContainText("is immutable, are you sure?");
-      await dialog.getByRole("button", { name: "Split Immutable Change" }).click();
-      await expect(dialog).not.toBeVisible();
+      await clickDialogButton(workbox, "Split Immutable Change");
 
       await handleEditor(workbox, "", "Selected part");
       await handleEditor(workbox, "", "Remaining part");
 
       await expect(nodes).toHaveCount(6);
 
-      await expect(async () => {
-        const logEntries = await testRepo.log();
-        expect(getParents(logEntries, "Selected part")).toEqual(["Base"]);
-        expect(getParents(logEntries, "Remaining part")).toEqual(["Selected part"]);
-        expect(getParents(logEntries, "Child")).toEqual(["Remaining part"]);
-      }).toPass();
+      await expectParents(testRepo, {
+        "Selected part": ["Base"],
+        "Remaining part": ["Selected part"],
+        Child: ["Remaining part"],
+      });
 
       expect(await diffSummary(testRepo, await changeIdFor(testRepo, "Selected part"))).toBe("A f1.txt");
       expect(await diffSummary(testRepo, await changeIdFor(testRepo, "Remaining part"))).toBe("A f2.txt");
@@ -1053,12 +1027,11 @@ test("file mode changes split between the resulting commits", async ({ graphFram
 
     await expect(nodes).toHaveCount(6);
 
-    await expect(async () => {
-      const logEntries = await testRepo.log();
-      expect(getParents(logEntries, "Keep mode")).toEqual(["Add script"]);
-      expect(getParents(logEntries, "Mode change")).toEqual(["Keep mode"]);
-      expect(getParents(logEntries, "@")).toEqual(["Mode change"]);
-    }).toPass();
+    await expectParents(testRepo, {
+      "Keep mode": ["Add script"],
+      "Mode change": ["Keep mode"],
+      "@": ["Mode change"],
+    });
 
     const keepMode = await changeIdFor(testRepo, "Keep mode");
     const modeChange = await changeIdFor(testRepo, "Mode change");
@@ -1130,12 +1103,11 @@ test("file mode changes split between the resulting commits", async ({ graphFram
 
     await expect(nodes).toHaveCount(11);
 
-    await expect(async () => {
-      const logEntries = await testRepo.log();
-      expect(getParents(logEntries, "Content only")).toEqual(["All remaining"]);
-      expect(getParents(logEntries, "Content rest")).toEqual(["Content only"]);
-      expect(getParents(logEntries, "@")).toEqual(["Content rest"]);
-    }).toPass();
+    await expectParents(testRepo, {
+      "Content only": ["All remaining"],
+      "Content rest": ["Content only"],
+      "@": ["Content rest"],
+    });
 
     const contentOnly = await changeIdFor(testRepo, "Content only");
     const contentRest = await changeIdFor(testRepo, "Content rest");
@@ -1196,12 +1168,11 @@ test("file type changes to and from symlinks split between the resulting commits
 
     await expect(nodes).toHaveCount(6);
 
-    await expect(async () => {
-      const logEntries = await testRepo.log();
-      expect(getParents(logEntries, "Keep rest")).toEqual(["Add regular"]);
-      expect(getParents(logEntries, "Type change")).toEqual(["Keep rest"]);
-      expect(getParents(logEntries, "@")).toEqual(["Type change"]);
-    }).toPass();
+    await expectParents(testRepo, {
+      "Keep rest": ["Add regular"],
+      "Type change": ["Keep rest"],
+      "@": ["Type change"],
+    });
 
     // The first commit only adds keep.txt; the type change falls to the second commit.
     expect(await diffSummary(testRepo, await changeIdFor(testRepo, "Keep rest"))).toBe("A keep.txt");

@@ -1,4 +1,13 @@
-import { test, expect, newTestRepo, clickPillMenuItem, clickGraphMenuItem, runCommand } from "./base-test";
+import {
+  test,
+  expect,
+  newTestRepo,
+  clickPillMenuItem,
+  clickGraphMenuItem,
+  clickDialogButton,
+  fillAndSubmitInput,
+  runCommand,
+} from "./base-test";
 import path from "path";
 
 test("create, delete, and move bookmarks via the graph", async ({ graphFrame, testRepo, workbox }) => {
@@ -13,11 +22,7 @@ test("create, delete, and move bookmarks via the graph", async ({ graphFrame, te
 
     const createBookmarkViaContextMenu = async (name: string) => {
       await clickGraphMenuItem(graphFrame, commitNode.locator('[data-role="change-id"]'), "createBookmark");
-
-      const input = workbox.locator("input").first();
-      await input.waitFor({ state: "visible" });
-      await input.fill(name);
-      await workbox.keyboard.press("Enter");
+      await fillAndSubmitInput(workbox, name);
     };
 
     await createBookmarkViaContextMenu("test-bookmark");
@@ -39,7 +44,7 @@ test("create, delete, and move bookmarks via the graph", async ({ graphFrame, te
 
     const dialog = workbox.locator(".monaco-dialog-box");
     await expect(dialog).toContainText("test-bookmark");
-    await dialog.getByRole("button", { name: "Delete Bookmark" }).click();
+    await clickDialogButton(workbox, "Delete Bookmark");
 
     await expect(bookmarkPill).not.toBeVisible();
 
@@ -48,7 +53,7 @@ test("create, delete, and move bookmarks via the graph", async ({ graphFrame, te
     await clickPillMenuItem(graphFrame, specialBookmarkPill, "Delete Bookmark");
 
     await expect(dialog).toContainText("#special");
-    await dialog.getByRole("button", { name: "Delete Bookmark" }).click();
+    await clickDialogButton(workbox, "Delete Bookmark");
 
     await expect(specialBookmarkPill).not.toBeVisible();
     expect((await testRepo.jjCommand(["bookmark", "list"])).stdout).not.toContain("#special");
@@ -78,7 +83,7 @@ test("create, delete, and move bookmarks via the graph", async ({ graphFrame, te
 
     const dialog = workbox.locator(".monaco-dialog-box");
     await expect(dialog).toContainText("Moving bookmark backwards or sideways");
-    await dialog.getByRole("button", { name: "Move Bookmark" }).click();
+    await clickDialogButton(workbox, "Move Bookmark");
 
     await expect(commit1Node.locator('[data-bookmark="test-bookmark"]')).toBeVisible();
     await expect(commit2Node.locator('[data-bookmark="test-bookmark"]')).not.toBeVisible();

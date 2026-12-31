@@ -1,15 +1,9 @@
-import { test, expect, newTestRepo, clickPillMenuItem, type TestRepo } from "./base-test";
+import { test, expect, addRemoteRepo, clickPillMenuItem, expectPillMenuItems, type TestRepo } from "./base-test";
 import type { Frame } from "@playwright/test";
-import path from "path";
 
 async function setupRemotesWithTrackedBookmark(testRepo: TestRepo, graphFrame: Frame) {
-  const remoteAPath = path.join(path.dirname(testRepo.repoPath), "remote-a");
-  const remoteBPath = path.join(path.dirname(testRepo.repoPath), "remote-b");
-  const remoteARepo = await newTestRepo(remoteAPath);
-  const remoteBRepo = await newTestRepo(remoteBPath);
-
-  await testRepo.jjCommand(["git", "remote", "add", "remote-a", remoteAPath]);
-  await testRepo.jjCommand(["git", "remote", "add", "remote-b", remoteBPath]);
+  const remoteARepo = await addRemoteRepo(testRepo, "remote-a");
+  const remoteBRepo = await addRemoteRepo(testRepo, "remote-b");
   await testRepo.jjCommand(["bookmark", "create", "my-bookmark"]);
 
   const bookmarkPill = graphFrame.locator('[data-bookmark="my-bookmark"]');
@@ -59,17 +53,10 @@ test("push bookmark to all and single remotes and untrack from another", async (
 
     await expect(unsyncedPill).toBeVisible();
 
-    await expect(async () => {
-      await bookmarkPill.click({ button: "right" });
-      const pushMenu = graphFrame.locator("#pill-context-menu");
-      await expect(pushMenu).toBeVisible();
-      const pushToB = pushMenu.locator("[data-action]").filter({ hasText: "Push to remote-b" });
-      await expect(pushToB).toBeVisible();
-      const pushToA = pushMenu.locator("[data-action]").filter({ hasText: "Push to remote-a" });
-      await expect(pushToA).not.toBeVisible({ timeout: 2_000 });
-      await graphFrame.locator("body").click({ position: { x: 1, y: 20 } });
-      await expect(pushMenu).not.toBeVisible();
-    }).toPass();
+    await expectPillMenuItems(graphFrame, bookmarkPill, {
+      visible: ["Push to remote-b"],
+      hidden: ["Push to remote-a"],
+    });
 
     await clickPillMenuItem(graphFrame, bookmarkPill, "Push to remote-b");
     await expect(unsyncedPill).not.toBeVisible();

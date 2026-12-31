@@ -1,4 +1,4 @@
-import { test, expect, clickGraphMenuItem } from "./base-test";
+import { test, expect, clickGraphMenuItem, expectChangedFiles } from "./base-test";
 
 test("absorb working-copy changes into the change that last touched the file via context menu", async ({
   graphFrame,
@@ -19,10 +19,7 @@ test("absorb working-copy changes into the change that last touched the file via
   await clickGraphMenuItem(graphFrame, workingCopyNode, "absorb");
 
   // The absorbed hunks are removed from the working copy.
-  await expect(async () => {
-    const diffResult = await testRepo.jjCommand(["diff", "--name-only"]);
-    expect(diffResult.stdout.trim()).toBe("");
-  }).toPass();
+  await expectChangedFiles(testRepo, []);
 
   // Change A now contains the absorbed modification...
   await expect(async () => {
@@ -34,13 +31,9 @@ test("absorb working-copy changes into the change that last touched the file via
   }).toPass();
 
   // ...while the unrelated child change B is left untouched.
-  await expect(async () => {
-    const logEntries = await testRepo.log();
-    const changeB = logEntries.find((e) => e.description.trim() === "B");
-    expect(changeB).toBeDefined();
-    const diffResult = await testRepo.jjCommand(["diff", "--name-only", "-r", changeB!.change_id]);
-    expect(diffResult.stdout.trim()).toBe("b.txt");
-  }).toPass();
+  const changeB = (await testRepo.log()).find((e) => e.description.trim() === "B");
+  expect(changeB).toBeDefined();
+  await expectChangedFiles(testRepo, ["b.txt"], changeB!.change_id);
 
   // The graph refreshes and still shows the stack of changes.
   await expect(nodes).toHaveCount(4);

@@ -1,4 +1,31 @@
 import { test, expect, waitForSCMView, mod, runCommand } from "./base-test";
+import type { Locator, Page } from "@playwright/test";
+
+async function resolveConflictFile(
+  workbox: Page,
+  scmView: Locator,
+  fileName: string,
+  newContent: string,
+): Promise<Locator> {
+  const fileItem = scmView.getByRole("treeitem", { name: new RegExp(fileName.replace(/\./g, "\\.")) });
+  await fileItem.first().click();
+
+  const left = workbox.locator(`.monaco-editor[role="code"][data-uri*="left_${fileName}"]`);
+  await expect(left).toBeVisible();
+  const right = workbox.locator(`.monaco-editor[role="code"][data-uri*="right_${fileName}"]`);
+  await expect(right).toBeVisible();
+  await expect(left.locator(".view-line")).toContainText("B");
+  await expect(right.locator(".view-line")).toContainText("C");
+
+  const output = workbox.locator(`.monaco-editor[role="code"][data-uri*="/${fileName}"]`);
+  await expect(output).toBeVisible();
+  await output.click();
+  await workbox.keyboard.press(`${mod}+a`);
+  await workbox.keyboard.type(newContent);
+  await workbox.keyboard.press(`${mod}+s`);
+  await expect(workbox.locator(".tab.active")).not.toHaveClass(/dirty/);
+  return output;
+}
 
 test("resolve merge conflict in merge editor", async ({ graphFrame, testRepo, workbox }) => {
   await testRepo.writeFile("file1.txt", "A");
@@ -25,49 +52,8 @@ test("resolve merge conflict in merge editor", async ({ graphFrame, testRepo, wo
 
   await expect(scmView.getByRole("treeitem", { name: /Working Copy \(conflict\)/ })).toBeVisible();
 
-  const file1Item = scmView.getByRole("treeitem", { name: /file1\.txt/ });
-  await file1Item.first().click();
-
-  const mergeEditor1Left = workbox.locator('.monaco-editor[role="code"][data-uri*="left_file1.txt"]');
-  await expect(mergeEditor1Left).toBeVisible();
-
-  const mergeEditor1Right = workbox.locator('.monaco-editor[role="code"][data-uri*="right_file1.txt"]');
-  await expect(mergeEditor1Right).toBeVisible();
-
-  await expect(mergeEditor1Left.locator(".view-line")).toContainText("B");
-  await expect(mergeEditor1Right.locator(".view-line")).toContainText("C");
-
-  const mergeEditor1Output = workbox.locator('.monaco-editor[role="code"][data-uri*="/file1.txt"]');
-  await expect(mergeEditor1Output).toBeVisible();
-
-  await mergeEditor1Output.click();
-  await workbox.keyboard.press(`${mod}+a`);
-  await workbox.keyboard.type("Merged1");
-
-  await workbox.keyboard.press(`${mod}+s`);
-  await expect(workbox.locator(".tab.active")).not.toHaveClass(/dirty/);
-
-  const file2Item = scmView.getByRole("treeitem", { name: /file2\.txt/ });
-  await file2Item.first().click();
-
-  const mergeEditor2Left = workbox.locator('.monaco-editor[role="code"][data-uri*="left_file2.txt"]');
-  await expect(mergeEditor2Left).toBeVisible();
-
-  const mergeEditor2Right = workbox.locator('.monaco-editor[role="code"][data-uri*="right_file2.txt"]');
-  await expect(mergeEditor2Right).toBeVisible();
-
-  await expect(mergeEditor2Left.locator(".view-line")).toContainText("B");
-  await expect(mergeEditor2Right.locator(".view-line")).toContainText("C");
-
-  const mergeEditor2Output = workbox.locator('.monaco-editor[role="code"][data-uri*="/file2.txt"]');
-  await expect(mergeEditor2Output).toBeVisible();
-
-  await mergeEditor2Output.click();
-  await workbox.keyboard.press(`${mod}+a`);
-  await workbox.keyboard.type("Merged2");
-
-  await workbox.keyboard.press(`${mod}+s`);
-  await expect(workbox.locator(".tab.active")).not.toHaveClass(/dirty/);
+  const mergeEditor1Output = await resolveConflictFile(workbox, scmView, "file1.txt", "Merged1");
+  const mergeEditor2Output = await resolveConflictFile(workbox, scmView, "file2.txt", "Merged2");
 
   await runCommand(workbox, "View: Close All Editors");
   await expect(mergeEditor1Output).toBeHidden();

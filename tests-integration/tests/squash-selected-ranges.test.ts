@@ -1,4 +1,4 @@
-import { test, expect, cursorTop, runCommand, openFile } from "./base-test";
+import { test, expect, cursorTop, runCommand, openFile, expectChangedFiles } from "./base-test";
 
 test("squash selected line ranges into parent change", async ({ graphFrame, testRepo, workbox }) => {
   await testRepo.commitFile("a.txt", "line1\nline2\nline3\n", "A");
@@ -43,8 +43,5 @@ test("squash selected line ranges into parent change", async ({ graphFrame, test
     expect(diffResult.stdout).not.toContain("+ADDED");
   }).toPass();
 
-  await expect(async () => {
-    const diffResult = await testRepo.jjCommand(["diff", "--name-only", "-r", "@-"]);
-    expect(diffResult.stdout.trim()).toBe("a.txt");
-  }).toPass();
+  await expectChangedFiles(testRepo, ["a.txt"], "@-");
 });

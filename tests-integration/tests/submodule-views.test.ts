@@ -1,6 +1,12 @@
-import { test as base, expect, findDetailsFrame, expectClipboard, newTestRepo } from "./base-test";
-import { execFile } from "child_process";
-import { promisify } from "util";
+import {
+  test as base,
+  expect,
+  findDetailsFrame,
+  expectClipboard,
+  newTestRepo,
+  addSubmoduleAndBumpItsPointer,
+  graphPaneHeader,
+} from "./base-test";
 import * as fs from "fs";
 import * as os from "os";
 import * as path from "path";
@@ -9,24 +15,6 @@ import * as path from "path";
 // submodule is set up through git in a colocated repository. jj imports the git commits on its
 // next run and lists a submodule pointer change as a single entry that looks like a modified
 // file.
-
-const execFileAsync = promisify(execFile);
-
-// git >= 2.38 refuses `submodule add`/`submodule update` with a local path unless the file
-// protocol is allowed explicitly. The identity flags keep commits working on machines without
-// a configured git user.
-const GIT_CONFIG_ARGS = [
-  "-c",
-  "protocol.file.allow=always",
-  "-c",
-  "user.name=test",
-  "-c",
-  "user.email=test@example.com",
-];
-
-async function git(cwd: string, args: string[]): Promise<void> {
-  await execFileAsync("git", [...GIT_CONFIG_ARGS, ...args], { cwd });
-}
 
 const test = base.extend({
   testRepo: [
@@ -53,36 +41,8 @@ test.describe("with showChangedFiles enabled", () => {
     electronApp,
   }) => {
     test.slow();
-    const superPath = testRepo.repoPath;
-    const childPath = path.join(path.dirname(superPath), "child");
-
     await test.step("add a git submodule and bump its pointer with git", async () => {
-      await fs.promises.mkdir(childPath, { recursive: true });
-      await git(childPath, ["init", "-q"]);
-      await fs.promises.writeFile(path.join(childPath, "file.txt"), "v1\n");
-      await git(childPath, ["add", "."]);
-      await git(childPath, ["commit", "-q", "-m", "child: v1"]);
-
-      // The superproject needs an initial commit before a submodule can be added.
-      await git(superPath, ["checkout", "-q", "-b", "main"]);
-      await fs.promises.writeFile(path.join(superPath, "README.md"), "hi\n");
-      await git(superPath, ["add", "."]);
-      await git(superPath, ["commit", "-q", "-m", "super: initial"]);
-      await git(superPath, ["submodule", "add", "-q", "../child", "child"]);
-      await git(superPath, ["commit", "-q", "-m", "super: add submodule"]);
-
-      // Bump the submodule pointer alongside a regular file change in the same commit.
-      await fs.promises.appendFile(path.join(childPath, "file.txt"), "v2\n");
-      await git(childPath, ["commit", "-q", "-a", "-m", "child: v2"]);
-      await git(superPath, ["submodule", "update", "-q", "--remote", "child"]);
-      await fs.promises.appendFile(path.join(superPath, "README.md"), "more\n");
-      await git(superPath, ["add", "."]);
-      await git(superPath, ["commit", "-q", "-m", "super: bump submodule"]);
-
-      // Any jj command imports the git commits.
-      await testRepo.jjCommand(["status"]);
-      const summary = await testRepo.jjCommand(["diff", "-r", "@-", "--summary"]);
-      expect(summary.stdout.trim().split("\n").sort()).toEqual(["M README.md", "M child"]);
+      await addSubmoduleAndBumpItsPointer(testRepo);
     });
 
     const bumpCommit = (await testRepo.log("@-"))[0];
@@ -129,10 +89,9 @@ test.describe("with showChangedFiles enabled", () => {
       await changeRow.locator('[data-role="change-id"]').click();
       await expect(changeRow).toHaveAttribute("data-selected");
 
-      const detailsButton = scmView
-        .locator(".pane-header", { hasText: "JJ Graph" })
-        .first()
-        .getByRole("button", { name: "Show Details of Selected Change" });
+      const detailsButton = graphPaneHeader(scmView).getByRole("button", {
+        name: "Show Details of Selected Change",
+      });
       await detailsButton.click();
       const detailsFrame = await findDetailsFrame(workbox);
       await expect(detailsFrame.locator(".detailsDescription")).toHaveText("super: bump submodule");

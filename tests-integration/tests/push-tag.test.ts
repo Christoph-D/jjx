@@ -1,17 +1,20 @@
-import { test as test, expect, newTestRepo, clickPillMenuItem, type TestRepo } from "./base-test";
+import {
+  test,
+  expect,
+  newTestRepo,
+  addRemoteRepo,
+  clickPillMenuItem,
+  expectPillMenuItems,
+  type TestRepo,
+} from "./base-test";
 import type { Frame } from "@playwright/test";
 import * as fs from "fs";
 import * as os from "os";
 import path from "path";
 
 async function setupRemotesWithTag(testRepo: TestRepo, graphFrame: Frame) {
-  const remoteAPath = path.join(path.dirname(testRepo.repoPath), "remote-a");
-  const remoteBPath = path.join(path.dirname(testRepo.repoPath), "remote-b");
-  const remoteARepo = await newTestRepo(remoteAPath);
-  const remoteBRepo = await newTestRepo(remoteBPath);
-
-  await testRepo.jjCommand(["git", "remote", "add", "remote-a", remoteAPath]);
-  await testRepo.jjCommand(["git", "remote", "add", "remote-b", remoteBPath]);
+  const remoteARepo = await addRemoteRepo(testRepo, "remote-a");
+  const remoteBRepo = await addRemoteRepo(testRepo, "remote-b");
 
   await testRepo.commitFile("test.txt", "content", "initial commit");
   await testRepo.createTag("my-tag", "@-");
@@ -70,17 +73,10 @@ test("push tag to untracked and single remotes via context menu and to all remot
     await expect(unsyncedPill).toBeVisible();
 
     // remote-a is now in sync, so only remote-b should be offered as a push target.
-    await expect(async () => {
-      await tagPill.click({ button: "right" });
-      const pushMenu = graphFrame.locator("#pill-context-menu");
-      await expect(pushMenu).toBeVisible();
-      const pushToB = pushMenu.locator("[data-action]").filter({ hasText: "Push to remote-b" });
-      await expect(pushToB).toBeVisible();
-      const pushToA = pushMenu.locator("[data-action]").filter({ hasText: "Push to remote-a" });
-      await expect(pushToA).not.toBeVisible({ timeout: 2_000 });
-      await graphFrame.locator("body").click({ position: { x: 1, y: 20 } });
-      await expect(pushMenu).not.toBeVisible();
-    }).toPass();
+    await expectPillMenuItems(graphFrame, tagPill, {
+      visible: ["Push to remote-b"],
+      hidden: ["Push to remote-a"],
+    });
 
     await clickPillMenuItem(graphFrame, tagPill, "Push to remote-b");
     await expect(unsyncedPill).not.toBeVisible();
@@ -149,13 +145,8 @@ testJJ038(
   "push tag to remote via context menu without tracking support (jj 0.38)",
   async ({ graphFrame, testRepo }) => {
     test.slow();
-    const remoteAPath = path.join(path.dirname(testRepo.repoPath), "remote-a");
-    const remoteBPath = path.join(path.dirname(testRepo.repoPath), "remote-b");
-    const remoteARepo = await newTestRepo(remoteAPath, { jjPath: JJ_038_PATH });
-    const remoteBRepo = await newTestRepo(remoteBPath, { jjPath: JJ_038_PATH });
-
-    await testRepo.jjCommand(["git", "remote", "add", "remote-a", remoteAPath]);
-    await testRepo.jjCommand(["git", "remote", "add", "remote-b", remoteBPath]);
+    const remoteARepo = await addRemoteRepo(testRepo, "remote-a", { jjPath: JJ_038_PATH });
+    const remoteBRepo = await addRemoteRepo(testRepo, "remote-b", { jjPath: JJ_038_PATH });
 
     await testRepo.commitFile("test.txt", "content", "initial commit");
     await testRepo.createTag("test-tag", "@-");

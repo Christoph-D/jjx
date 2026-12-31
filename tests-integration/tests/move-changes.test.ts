@@ -1,4 +1,4 @@
-import { test, expect, handleEditor, waitForSCMView } from "./base-test";
+import { test, expect, handleEditor, waitForSCMView, clickTreeItemAction, expectChangedFiles } from "./base-test";
 
 test("move single file and all working copy changes to parent", async ({ graphFrame, testRepo, workbox }) => {
   test.slow();
@@ -16,21 +16,11 @@ test("move single file and all working copy changes to parent", async ({ graphFr
     await expect(aFileItems).toHaveCount(2);
     const aFileItem = aFileItems.first();
     await expect(aFileItem).toBeVisible();
-    await aFileItem.hover();
+    await clickTreeItemAction(aFileItem, "Move Changes to Parent");
 
-    const moveButton = aFileItem.getByRole("button", { name: "Move Changes to Parent" });
-    await expect(moveButton).toBeVisible();
-    await moveButton.click();
+    await expectChangedFiles(testRepo, ["b.txt"]);
 
-    await expect(async () => {
-      const diffResult = await testRepo.jjCommand(["diff", "--name-only"]);
-      expect(diffResult.stdout.trim()).toBe("b.txt");
-    }).toPass();
-
-    await expect(async () => {
-      const diffResult = await testRepo.jjCommand(["diff", "--name-only", "-r", "@-"]);
-      expect(diffResult.stdout.trim()).toBe("a.txt");
-    }).toPass();
+    await expectChangedFiles(testRepo, ["a.txt"], "@-");
   });
 
   await test.step("move all working copy changes to parent", async () => {
@@ -40,21 +30,11 @@ test("move single file and all working copy changes to parent", async ({ graphFr
 
     const workingCopyItem = scmView.getByRole("treeitem", { name: "Working Copy" });
     await expect(workingCopyItem).toBeVisible();
-    await workingCopyItem.hover();
+    await clickTreeItemAction(workingCopyItem, "Move Changes to Parent");
 
-    const moveButton = workingCopyItem.getByRole("button", { name: "Move Changes to Parent" });
-    await expect(moveButton).toBeVisible();
-    await moveButton.click();
+    await expectChangedFiles(testRepo, []);
 
-    await expect(async () => {
-      const diffResult = await testRepo.jjCommand(["diff", "--name-only"]);
-      expect(diffResult.stdout.trim()).toBe("");
-    }).toPass();
-
-    await expect(async () => {
-      const diffResult = await testRepo.jjCommand(["diff", "--name-only", "-r", "@-"]);
-      expect(diffResult.stdout).toBe("a.txt\nb.txt\n");
-    }).toPass();
+    await expectChangedFiles(testRepo, ["a.txt", "b.txt"], "@-");
   });
 });
 
@@ -77,23 +57,13 @@ test("move last single file changes from working copy to parent with squash mess
   await expect(aFileItems).toHaveCount(2);
   const aFileItem = aFileItems.first();
   await expect(aFileItem).toBeVisible();
-  await aFileItem.hover();
-
-  const moveButton = aFileItem.getByRole("button", { name: "Move Changes to Parent" });
-  await expect(moveButton).toBeVisible();
-  await moveButton.click();
+  await clickTreeItemAction(aFileItem, "Move Changes to Parent");
 
   await handleEditor(workbox, "", "moved");
 
-  await expect(async () => {
-    const diffResult = await testRepo.jjCommand(["diff", "--name-only"]);
-    expect(diffResult.stdout.trim()).toBe("");
-  }).toPass();
+  await expectChangedFiles(testRepo, []);
 
-  await expect(async () => {
-    const diffResult = await testRepo.jjCommand(["diff", "--name-only", "-r", "@-"]);
-    expect(diffResult.stdout.trim()).toBe("a.txt");
-  }).toPass();
+  await expectChangedFiles(testRepo, ["a.txt"], "@-");
 });
 
 test("move single file and all parent changes to working copy", async ({ graphFrame, testRepo, workbox }) => {
@@ -108,41 +78,21 @@ test("move single file and all parent changes to working copy", async ({ graphFr
   await test.step("move single file changes from parent to working copy", async () => {
     const aFileItem = scmView.getByRole("treeitem", { name: /^a\.txt/ });
     await expect(aFileItem).toBeVisible();
-    await aFileItem.hover();
+    await clickTreeItemAction(aFileItem, "Move Changes to Working Copy");
 
-    const moveButton = aFileItem.getByRole("button", { name: "Move Changes to Working Copy" });
-    await expect(moveButton).toBeVisible();
-    await moveButton.click();
+    await expectChangedFiles(testRepo, ["a.txt"]);
 
-    await expect(async () => {
-      const diffResult = await testRepo.jjCommand(["diff", "--name-only"]);
-      expect(diffResult.stdout.trim()).toBe("a.txt");
-    }).toPass();
-
-    await expect(async () => {
-      const diffResult = await testRepo.jjCommand(["diff", "--name-only", "-r", "@-"]);
-      expect(diffResult.stdout.trim()).toBe("b.txt");
-    }).toPass();
+    await expectChangedFiles(testRepo, ["b.txt"], "@-");
   });
 
   await test.step("move all parent changes to working copy", async () => {
     await waitForSCMView(workbox, ["a.txt"], ["b.txt"]);
     const parentItem = scmView.getByRole("treeitem", { name: /Parent Commit/ });
     await expect(parentItem).toBeVisible();
-    await parentItem.hover();
+    await clickTreeItemAction(parentItem, "Move Changes to Working Copy");
 
-    const moveButton = parentItem.getByRole("button", { name: "Move Changes to Working Copy" });
-    await expect(moveButton).toBeVisible();
-    await moveButton.click();
+    await expectChangedFiles(testRepo, ["a.txt", "b.txt"]);
 
-    await expect(async () => {
-      const diffResult = await testRepo.jjCommand(["diff", "--name-only"]);
-      expect(diffResult.stdout.trim()).toBe("a.txt\nb.txt");
-    }).toPass();
-
-    await expect(async () => {
-      const diffResult = await testRepo.jjCommand(["diff", "--name-only", "-r", "@-"]);
-      expect(diffResult.stdout.trim()).toBe("");
-    }).toPass();
+    await expectChangedFiles(testRepo, [], "@-");
   });
 });

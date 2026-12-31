@@ -2,7 +2,15 @@ import fs from "fs";
 import os from "os";
 import path from "path";
 import type { Locator, Page } from "@playwright/test";
-import { test as base, expect, openFile, type TestRepo, newTestRepo } from "./base-test";
+import {
+  test as base,
+  expect,
+  openFile,
+  type TestRepo,
+  newTestRepo,
+  graphPaneHeader,
+  opLogPaneHeader,
+} from "./base-test";
 
 // Opens a multi-root workspace with two independent jj repositories so that
 // repository selection across the graph view, operation log view, and SCM view
@@ -35,14 +43,6 @@ const test = base.extend<{ repoA: TestRepo; repoB: TestRepo }>({
     { scope: "test" },
   ],
 });
-
-function graphPaneHeader(scmView: Locator): Locator {
-  return scmView.locator(".pane-header", { hasText: "JJ Graph" }).first();
-}
-
-function opLogPaneHeader(scmView: Locator): Locator {
-  return scmView.locator(".pane-header", { hasText: "Operation Log" }).first();
-}
 
 async function openRepoPicker(workbox: Page, paneHeader: Locator): Promise<Locator> {
   await paneHeader.getByRole("button", { name: "Select Repository" }).click();

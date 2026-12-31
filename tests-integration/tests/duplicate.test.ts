@@ -1,4 +1,4 @@
-import { test, expect, dragAndClickGraphMenuItem } from "./base-test";
+import { test, expect, dragAndClickGraphMenuItem, clickDialogButton } from "./base-test";
 import { getParents } from "../test-repo";
 
 test("duplicate commit onto another via drag and drop", async ({ graphFrame, testRepo }) => {
@@ -124,8 +124,7 @@ test.describe("with immutable ancestors visible", () => {
     const dialog = workbox.locator(".monaco-dialog-box");
     await expect(dialog).toBeVisible();
     await expect(dialog).toContainText("This duplicate modifies one or more immutable commits");
-    await dialog.getByRole("button", { name: "Modify Immutable Change" }).click();
-    await expect(dialog).not.toBeVisible();
+    await clickDialogButton(workbox, "Modify Immutable Change");
 
     await expect(nodes).toHaveCount(6);
 
