@@ -840,6 +840,33 @@ describe("elidedEdges", () => {
       assert.ok(changeIds.includes("~B~D"));
     });
 
+    it("expands hidden commits between a merge parent and its missing ancestor without losing the parent", () => {
+      const entries: LogEntry[] = [
+        createEntry("S", [parentRef("R"), parentRef("B")], { immutable: true, remote_bookmarks: [rb("s")] }),
+        createEntry("R", [parentRef("M")], { immutable: true }),
+        createEntry("M", [parentRef("L"), parentRef("X")], { immutable: true }),
+        createEntry("X", [parentRef("deadend")], { immutable: true }),
+        createEntry("L", [parentRef("X")], { immutable: true, remote_bookmarks: [rb("l")] }),
+        createEntry("B", [parentRef("L")], { immutable: true, remote_bookmarks: [rb("b")] }),
+      ];
+
+      const base = classifyEdges(entries);
+      assert.deepStrictEqual(base.edges.get("S"), [
+        { targetId: "B", edgeType: "direct" },
+        { targetId: "X", edgeType: "missing" },
+      ]);
+
+      const info = new Map<string, SyntheticNodeInfo>();
+      insertSyntheticNodes(entries, base.edges, base.visibleIds, base.reachableVisibleFrom, info);
+      assert.deepStrictEqual([...(info.get("~X")?.hiddenIds ?? [])].sort(), ["M", "R", "X"]);
+
+      const revealed = classifyEdges(entries, { revealedIds: new Set(info.get("~X")?.hiddenIds) });
+      assert.deepStrictEqual(revealed.edges.get("S"), [
+        { targetId: "R", edgeType: "direct" },
+        { targetId: "B", edgeType: "direct" },
+      ]);
+    });
+
     it("reports no hidden ids for a missing parent outside the loaded log", () => {
       const entries: LogEntry[] = [createEntry("A", [parentRef("X")])];
       const { edges, visibleIds, reachableVisibleFrom } = classifyEdges(entries);

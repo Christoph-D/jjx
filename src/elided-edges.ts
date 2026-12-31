@@ -548,16 +548,36 @@ export function insertSyntheticNodes(
       continue;
     }
     for (const edge of classifiedEdges) {
-      if (!visibleIds.has(edge.targetId) && !syntheticNodes.has(edge.targetId)) {
-        const reachableVisible = reachableVisibleFrom.get(edge.targetId) ?? null;
-        const synthId = reachableVisible ? syntheticNodeId(id, edge.targetId) : `~${edge.targetId}`;
-        syntheticNodes.set(edge.targetId, {
-          id: synthId,
-          targetId: reachableVisible || edge.targetId,
-          edgeType: reachableVisible ? "indirect" : "missing",
-          hiddenIds: collectHiddenAncestry(edge.targetId, visibleIds, parentMap),
-        });
+      if (visibleIds.has(edge.targetId)) {
+        continue;
       }
+      const hiddenBetween = collectHiddenBetween(id, edge.targetId, visibleIds, parentMap).filter((hiddenId) =>
+        parentMap.has(hiddenId),
+      );
+      const existing = syntheticNodes.get(edge.targetId);
+      if (existing) {
+        const hiddenIds = new Set(existing.hiddenIds);
+        const previousSize = hiddenIds.size;
+        for (const hiddenId of hiddenBetween) {
+          hiddenIds.add(hiddenId);
+        }
+        if (hiddenIds.size !== previousSize) {
+          existing.hiddenIds = [...hiddenIds];
+        }
+        continue;
+      }
+      const reachableVisible = reachableVisibleFrom.get(edge.targetId) ?? null;
+      const synthId = reachableVisible ? syntheticNodeId(id, edge.targetId) : `~${edge.targetId}`;
+      const hiddenIds = new Set(collectHiddenAncestry(edge.targetId, visibleIds, parentMap));
+      for (const hiddenId of hiddenBetween) {
+        hiddenIds.add(hiddenId);
+      }
+      syntheticNodes.set(edge.targetId, {
+        id: synthId,
+        targetId: reachableVisible || edge.targetId,
+        edgeType: reachableVisible ? "indirect" : "missing",
+        hiddenIds: [...hiddenIds],
+      });
     }
   }
 
