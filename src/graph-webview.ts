@@ -29,12 +29,13 @@ import {
 import { classifyEdges, insertSyntheticNodes, getUniqueEntryId, type SyntheticNodeInfo } from "./elided-edges";
 import { logger } from "./logger";
 import { getLogRevset, getElidedVisibleImmutableParents, getAutoSnapshot } from "./config";
-import { DEFAULT_LOG_LIMIT } from "./constants";
+import { DEFAULT_LOG_LIMIT, ELIDED_EXPANSION_LIMIT } from "./constants";
 import { SplitWebview } from "./split-webview";
 import { toJJUri } from "./uri";
 import { joinRepositoryPath, repositoryRelativePath, toWorkspaceUri } from "./workspace-paths";
 
 const rootChangeId = "z".repeat(32);
+const TEMPORARY_LOG_LIMIT_INCREASE = 10 * ELIDED_EXPANSION_LIMIT;
 
 export interface GraphSelection {
   id: ChangeId;
@@ -74,6 +75,7 @@ export class JJGraphWebview implements vscode.WebviewViewProvider {
   private changesById = new Map<FullChangeId, RegularChangeNode>();
   private elideOverride: boolean | null = null;
   private expandedHiddenIds = new Set<string>();
+  private logLimitExpansionCount = 0;
   private elidedNodeInfo = new Map<string, SyntheticNodeInfo>();
   private lastOperationId: string | undefined;
   private readonly splitWebview: SplitWebview;
@@ -183,12 +185,31 @@ export class JJGraphWebview implements vscode.WebviewViewProvider {
           break;
         }
         case "expandElidedNode": {
-          const info = this.elidedNodeInfo.get(message.elidedNodeId);
-          if (!info || info.hiddenIds.length === 0) {
-            if (info) {
-              await vscode.window.showWarningMessage("Maximum log limit reached.");
-            }
+          let info = this.elidedNodeInfo.get(message.elidedNodeId);
+          if (!info) {
             break;
+          }
+          if (info.hiddenIds.length === 0) {
+            const previousLogLimitExpansionCount = this.logLimitExpansionCount;
+            for (let attempt = 0; attempt < 2; attempt++) {
+              this.logLimitExpansionCount++;
+              await this.updateElidingContext();
+              await this.refresh({ operationId: this.lastOperationId, ignoreWorkingCopy: true });
+              info = this.elidedNodeInfo.get(message.elidedNodeId);
+              if (!info || info.hiddenIds.length > 0) {
+                break;
+              }
+            }
+            if (!info) {
+              break;
+            }
+            if (info.hiddenIds.length === 0) {
+              this.logLimitExpansionCount = previousLogLimitExpansionCount;
+              await this.updateElidingContext();
+              await this.refresh({ operationId: this.lastOperationId, ignoreWorkingCopy: true });
+              await vscode.window.showWarningMessage("Maximum log limit reached.");
+              break;
+            }
           }
           let changed = false;
           for (const hiddenId of info.hiddenIds) {
@@ -896,7 +917,7 @@ export class JJGraphWebview implements vscode.WebviewViewProvider {
       this.panel.description = path.basename(this.repository.repositoryRoot);
     }
     if (prevRoot !== repo.repositoryRoot) {
-      this.expandedHiddenIds.clear();
+      this.clearLocalExpansion();
       await this.refresh();
     }
   }
@@ -960,22 +981,27 @@ export class JJGraphWebview implements vscode.WebviewViewProvider {
 
   public async enableElideImmutableCommits(): Promise<void> {
     this.elideOverride = true;
-    this.expandedHiddenIds.clear();
+    this.clearLocalExpansion();
     await this.updateElidingContext();
     await this.refresh();
   }
 
   public async disableElideImmutableCommits(): Promise<void> {
     this.elideOverride = false;
-    this.expandedHiddenIds.clear();
+    this.clearLocalExpansion();
     await this.updateElidingContext();
     await this.refresh();
   }
 
   public async resetElideOverride(): Promise<void> {
     this.elideOverride = null;
-    this.expandedHiddenIds.clear();
+    this.clearLocalExpansion();
     await this.updateElidingContext();
+  }
+
+  private clearLocalExpansion(): void {
+    this.expandedHiddenIds.clear();
+    this.logLimitExpansionCount = 0;
   }
 
   private getEffectiveEliding(): boolean {
@@ -985,7 +1011,7 @@ export class JJGraphWebview implements vscode.WebviewViewProvider {
 
   private async updateElidingContext(): Promise<void> {
     const effectiveEliding = this.getEffectiveEliding();
-    const hasLocalExpansion = effectiveEliding && this.expandedHiddenIds.size > 0;
+    const hasLocalExpansion = effectiveEliding && (this.expandedHiddenIds.size > 0 || this.logLimitExpansionCount > 0);
     await vscode.commands.executeCommand("setContext", "jjGraphView.elidingActive", effectiveEliding);
     await vscode.commands.executeCommand("setContext", "jjGraphView.hasLocalElisionExpansion", hasLocalExpansion);
   }
@@ -1008,7 +1034,8 @@ export class JJGraphWebview implements vscode.WebviewViewProvider {
       const config = vscode.workspace.getConfiguration("jjx");
       const graphStyle = config.get<string>("graphStyle") || "full";
 
-      const logLimit = config.get<number>("logLimit") ?? DEFAULT_LOG_LIMIT;
+      const configuredLogLimit = config.get<number>("logLimit") ?? DEFAULT_LOG_LIMIT;
+      const logLimit = configuredLogLimit + this.logLimitExpansionCount * TEMPORARY_LOG_LIMIT_INCREASE;
       const showChangedFiles = config.get<boolean>("showChangedFiles") ?? false;
       const logStart = performance.now();
       const rawEntries = await this.repository.log(getLogRevset(), logLimit, {

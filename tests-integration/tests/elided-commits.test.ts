@@ -104,10 +104,10 @@ test("single click expands one squiggle, double click and right click do not", a
   });
 });
 
-test("clicking a squiggle for a missing parent shows a log limit notification", async ({
+test("clicking a squiggle for a missing parent temporarily increases the log limit", async ({
   graphFrame,
+  scmView,
   testRepo,
-  workbox,
 }) => {
   await testRepo.commitFile("a.txt", "content a", "commit A");
   await testRepo.commitFile("b.txt", "content b", "commit B");
@@ -116,15 +116,18 @@ test("clicking a squiggle for a missing parent shows a log limit notification", 
 
   const nodes = graphFrame.locator("#nodes > div");
   const squiggle = graphFrame.locator('#nodes > div[data-change-id^="~"]');
+  const graphPaneHeader = scmView.locator(".pane-header", { hasText: "JJ Graph" }).first();
+  const elideButton = graphPaneHeader.getByRole("button", { name: "Elide Immutable Commits" });
   await expect(nodes).toHaveCount(3); // @, commit C, missing B
   await expect(squiggle).toBeVisible();
 
   await squiggle.click();
-  const toast = workbox
-    .locator(".notifications-toasts .notification-list-item")
-    .filter({ hasText: "These elided commits are outside the loaded log." });
-  await expect(toast).toBeVisible();
-  await expect(toast).toContainText("jjx.logLimit");
+  await expect(nodes).toHaveCount(5); // @, C, B, A, root
+  await expect(squiggle).toHaveCount(0);
+  await expect(elideButton).toBeVisible();
+
+  await elideButton.click();
+  await expect(nodes).toHaveCount(3); // back to configured log limit
   await expect(squiggle).toBeVisible();
 });
 
