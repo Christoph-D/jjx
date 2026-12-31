@@ -1,7 +1,13 @@
 /* eslint-disable @typescript-eslint/no-floating-promises */
 import { describe, it } from "node:test";
 import assert from "node:assert";
-import { classifyEdges, insertSyntheticNodes, getUniqueEntryId, getParentUniqueId } from "../elided-edges";
+import {
+  classifyEdges,
+  collectExpansionIds,
+  insertSyntheticNodes,
+  getUniqueEntryId,
+  getParentUniqueId,
+} from "../elided-edges";
 import type { ClassifiedEdge, SyntheticNodeInfo } from "../elided-edges";
 import type { LogEntry, ParentRef } from "../types";
 
@@ -865,6 +871,42 @@ describe("elidedEdges", () => {
         { targetId: "R", edgeType: "direct" },
         { targetId: "B", edgeType: "direct" },
       ]);
+    });
+
+    it("limits expansion to 20 hidden commits breadth-first from the top", () => {
+      const commitCount = 60;
+      const entries: LogEntry[] = [createEntry("A", [parentRef("H1")])];
+      for (let i = 1; i <= commitCount; i++) {
+        const parent = i < commitCount ? parentRef(`H${i + 1}`) : parentRef("V");
+        entries.push(createEntry(`H${i}`, [parent], { immutable: true }));
+      }
+      entries.push(createEntry("V", [], { immutable: true, remote_bookmarks: [rb("main")] }));
+
+      const { edges, visibleIds, reachableVisibleFrom } = classifyEdges(entries, {
+        elidedVisibleImmutableParents: 0,
+      });
+      const info = new Map<string, SyntheticNodeInfo>();
+      insertSyntheticNodes(entries, edges, visibleIds, reachableVisibleFrom, info);
+
+      const hiddenIds = info.get("~A~V")?.hiddenIds ?? [];
+      assert.strictEqual(hiddenIds.length, 20);
+      assert.deepStrictEqual(
+        hiddenIds,
+        Array.from({ length: 20 }, (_, i) => `H${i + 1}`),
+      );
+    });
+
+    it("collects expansion ids breadth-first from all top-most hidden commits", () => {
+      const parentMap = new Map<string, string[]>([
+        ["H1", ["H3"]],
+        ["H2", ["H4"]],
+        ["H3", ["H5"]],
+        ["H4", ["H5"]],
+        ["H5", []],
+      ]);
+      const hiddenIds = ["H5", "H4", "H3", "H1", "H2"];
+
+      assert.deepStrictEqual(collectExpansionIds(hiddenIds, parentMap, 4), ["H1", "H2", "H3", "H4"]);
     });
 
     it("reports no hidden ids for a missing parent outside the loaded log", () => {

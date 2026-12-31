@@ -2,6 +2,7 @@
 // in https://github.com/jj-vcs/jj.git
 
 import type { LogEntry, ParentRef } from "./types";
+import { ELIDED_EXPANSION_LIMIT } from "./constants";
 
 type GraphEdgeType = "direct" | "indirect" | "missing";
 
@@ -533,6 +534,52 @@ function collectHiddenBetween(
   return [...result];
 }
 
+export function collectExpansionIds(
+  hiddenIds: readonly string[],
+  parentMap: ReadonlyMap<string, readonly string[]>,
+  limit: number,
+): string[] {
+  if (hiddenIds.length <= limit) {
+    return hiddenIds.slice();
+  }
+  const hiddenSet = new Set(hiddenIds);
+  const hasHiddenChild = new Set<string>();
+  for (const id of hiddenIds) {
+    for (const parent of parentMap.get(id) ?? []) {
+      if (hiddenSet.has(parent)) {
+        hasHiddenChild.add(parent);
+      }
+    }
+  }
+  const queue = hiddenIds.filter((id) => !hasHiddenChild.has(id));
+  const collected: string[] = [];
+  const visited = new Set<string>();
+  let index = 0;
+  while (index < queue.length && collected.length < limit) {
+    const id = queue[index++];
+    if (visited.has(id) || !hiddenSet.has(id)) {
+      continue;
+    }
+    visited.add(id);
+    collected.push(id);
+    for (const parent of parentMap.get(id) ?? []) {
+      if (hiddenSet.has(parent) && !visited.has(parent)) {
+        queue.push(parent);
+      }
+    }
+  }
+  for (const id of hiddenIds) {
+    if (collected.length >= limit) {
+      break;
+    }
+    if (!visited.has(id)) {
+      visited.add(id);
+      collected.push(id);
+    }
+  }
+  return collected;
+}
+
 export function insertSyntheticNodes(
   entries: LogEntry[],
   edges: Map<string, ClassifiedEdge[]>,
@@ -646,7 +693,9 @@ export function insertSyntheticNodes(
           result.splice(insertIndex, 0, syntheticEntry);
           insertedAtRow.set(synthNode.id, insertIndex);
           entryIds.add(synthNode.id);
-          syntheticInfo?.set(synthNode.id, { hiddenIds: synthNode.hiddenIds ?? [] });
+          syntheticInfo?.set(synthNode.id, {
+            hiddenIds: collectExpansionIds(synthNode.hiddenIds ?? [], parentMap, ELIDED_EXPANSION_LIMIT),
+          });
         }
       }
     }

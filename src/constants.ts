@@ -55,6 +55,7 @@ export const DIVERGENCE_BACKOFF = {
 
 // Also update the default for jjx.logLimit in package.json when changing this value.
 export const DEFAULT_LOG_LIMIT = 500 as const;
+export const ELIDED_EXPANSION_LIMIT = 20 as const;
 
 /**
  * URI schemes the Timeline provider is registered for. VS Code only asks a provider for URIs of
