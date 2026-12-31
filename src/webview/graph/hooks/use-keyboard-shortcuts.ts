@@ -32,9 +32,25 @@ export function useKeyboardShortcuts() {
   useEffect(() => {
     const moveSelection = (e: KeyboardEvent, direction: 1 | -1, extend: boolean) => {
       e.preventDefault();
-      const outcome = extend
-        ? computeShiftArrowKeySelection(currentChanges.value, selectedNodes.value, selectionAnchorId.value, direction)
-        : computeArrowKeySelection(currentChanges.value, selectedNodes.value, direction);
+      let outcome: { selection: Set<FullChangeId>; anchor: FullChangeId } | null;
+      if (extend) {
+        const extendOutcome = computeShiftArrowKeySelection(
+          currentChanges.value,
+          selectedNodes.value,
+          selectionAnchorId.value,
+          direction,
+        );
+        if (extendOutcome === null) {
+          return;
+        }
+        if (extendOutcome.kind === "warning") {
+          postMessage({ command: "showWarning", message: extendOutcome.message });
+          return;
+        }
+        outcome = extendOutcome;
+      } else {
+        outcome = computeArrowKeySelection(currentChanges.value, selectedNodes.value, direction);
+      }
       if (outcome === null) {
         return;
       }

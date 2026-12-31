@@ -53,7 +53,7 @@ test("multi-select in the graph", async ({ graphFrame, testRepo, workbox }) => {
 
     const warningToast = workbox
       .locator(".notifications-toasts .notification-list-item")
-      .filter({ hasText: "Shift+click doesn't support selecting a range that includes elided commits." });
+      .filter({ hasText: "Can't select over elided commits." });
     await expect(warningToast).toBeVisible();
 
     await expect(nodes.nth(0)).toHaveAttribute("data-selected");

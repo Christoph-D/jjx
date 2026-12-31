@@ -1,7 +1,6 @@
 import type { ChangeNode, FullChangeId, RegularChangeNode } from "../../graph-protocol";
 
-export const elidedRangeSelectionWarning =
-  "Shift+click doesn't support selecting a range that includes elided commits.";
+export const elidedRangeSelectionWarning = "Can't select over elided commits.";
 
 export interface SelectionModifiers {
   shiftKey: boolean;
@@ -80,16 +79,40 @@ export function computeSelection(
 function indexSelectableChanges(changes: ChangeNode[]): {
   selectable: RegularChangeNode[];
   positionById: Map<FullChangeId, number>;
+  rawIndexes: number[];
 } {
   const selectable: RegularChangeNode[] = [];
   const positionById = new Map<FullChangeId, number>();
-  for (const change of changes) {
+  const rawIndexes: number[] = [];
+  for (let i = 0; i < changes.length; i++) {
+    const change = changes[i];
     if (change.branchType !== "~") {
       positionById.set(change.id.changeId, selectable.length);
       selectable.push(change);
+      rawIndexes.push(i);
     }
   }
-  return { selectable, positionById };
+  return { selectable, positionById, rawIndexes };
+}
+
+function rangeContainsElided(changes: ChangeNode[], rawIndexes: number[], fromPos: number, toPos: number): boolean {
+  const start = Math.min(rawIndexes[fromPos], rawIndexes[toPos]);
+  const end = Math.max(rawIndexes[fromPos], rawIndexes[toPos]);
+  for (let i = start; i <= end; i++) {
+    if (changes[i].branchType === "~") {
+      return true;
+    }
+  }
+  return false;
+}
+
+function hasElidedInDirection(changes: ChangeNode[], rawIndex: number, direction: 1 | -1): boolean {
+  for (let i = rawIndex + direction; i >= 0 && i < changes.length; i += direction) {
+    if (changes[i].branchType === "~") {
+      return true;
+    }
+  }
+  return false;
 }
 
 function lastSelectedPos(positionById: Map<FullChangeId, number>, currentSelection: ReadonlySet<FullChangeId>): number {
@@ -163,14 +186,17 @@ export function computeArrowKeySelection(
  *   change, keeping the selection anchor fixed like a Shift+click range, so it
  *   grows when moving away from the anchor and shrinks when moving back toward
  *   it. Moving past the anchor extends the range in the other direction.
- * - Elided ("~") rows are skipped like with the plain arrow keys.
+ * - Ranges that span elided ("~") rows cannot be selected; the selection is
+ *   left unchanged and a warning message is returned instead, like with a
+ *   Shift+click range.
  * - Without a selection (or one that is no longer part of the graph),
  *   Shift+ArrowDown selects the top-most change and Shift+ArrowUp the
  *   bottom-most one, like the plain arrow keys. Without a usable anchor the
  *   last selected change becomes the anchor.
  * - The selection never wraps: moving past the first or last change leaves
  *   everything unchanged, as does an all-elided graph. In those cases `null`
- *   is returned.
+ *   is returned, unless elided rows remain in the direction of movement, which
+ *   warns instead.
  *
  * Like a Shift+click range, the selection is ordered from the anchor toward
  * the newly selected change, so its last element is the row the keys moved to.
@@ -180,8 +206,8 @@ export function computeShiftArrowKeySelection(
   currentSelection: ReadonlySet<FullChangeId>,
   anchorId: FullChangeId | null,
   direction: 1 | -1,
-): { selection: Set<FullChangeId>; anchor: FullChangeId } | null {
-  const { selectable, positionById } = indexSelectableChanges(changes);
+): SelectionOutcome | null {
+  const { selectable, positionById, rawIndexes } = indexSelectableChanges(changes);
   if (selectable.length === 0) {
     return null;
   }
@@ -190,7 +216,7 @@ export function computeShiftArrowKeySelection(
   let anchorPos = anchorId === null ? -1 : (positionById.get(anchorId) ?? -1);
   if (referencePos === -1 && anchorPos === -1) {
     const anchor = selectable[direction === 1 ? 0 : selectable.length - 1].id.changeId;
-    return { selection: new Set([anchor]), anchor };
+    return { kind: "applied", selection: new Set([anchor]), anchor };
   }
   if (anchorPos === -1) {
     anchorPos = referencePos;
@@ -198,7 +224,13 @@ export function computeShiftArrowKeySelection(
   const fromPos = referencePos === -1 ? anchorPos : referencePos;
   const targetPos = fromPos + direction;
   if (targetPos < 0 || targetPos >= selectable.length) {
+    if (hasElidedInDirection(changes, rawIndexes[fromPos], direction)) {
+      return { kind: "warning", message: elidedRangeSelectionWarning };
+    }
     return null;
+  }
+  if (rangeContainsElided(changes, rawIndexes, anchorPos, targetPos)) {
+    return { kind: "warning", message: elidedRangeSelectionWarning };
   }
   const step = targetPos >= anchorPos ? 1 : -1;
   const selection = new Set<FullChangeId>();
@@ -208,5 +240,5 @@ export function computeShiftArrowKeySelection(
       break;
     }
   }
-  return { selection, anchor: selectable[anchorPos].id.changeId };
+  return { kind: "applied", selection, anchor: selectable[anchorPos].id.changeId };
 }
