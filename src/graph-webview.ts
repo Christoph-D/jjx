@@ -59,6 +59,20 @@ export interface RefreshOptions {
    * setting is disabled; explicit refresh commands pass `false`.
    */
   ignoreWorkingCopy?: boolean;
+  /**
+   * Render the entries of the previous refresh instead of running `jj log` again, provided they
+   * were loaded for the same repository, operation, log limit, and file inclusion. For refreshes
+   * during which only client-side state changed, such as revealing elided commits.
+   */
+  reuseEntries?: boolean;
+}
+
+interface LoadedLogEntries {
+  repositoryRoot: RealPath;
+  operationId: string;
+  logLimit: number;
+  includeFiles: boolean;
+  entries: LogEntry[];
 }
 
 type Message = WebviewToExtensionMessage;
@@ -76,6 +90,7 @@ export class JJGraphWebview implements vscode.WebviewViewProvider {
   private elideOverride: boolean | null = null;
   private expandedHiddenIds = new Set<string>();
   private logLimitExpansionCount = 0;
+  private loadedLogEntries: LoadedLogEntries | undefined;
   private elidedNodeInfo = new Map<string, SyntheticNodeInfo>();
   private lastOperationId: string | undefined;
   private readonly splitWebview: SplitWebview;
@@ -220,7 +235,7 @@ export class JJGraphWebview implements vscode.WebviewViewProvider {
           }
           if (changed) {
             await this.updateElidingContext();
-            await this.refresh({ operationId: this.lastOperationId, ignoreWorkingCopy: true });
+            await this.refresh({ operationId: this.lastOperationId, ignoreWorkingCopy: true, reuseEntries: true });
           }
           break;
         }
@@ -1037,13 +1052,31 @@ export class JJGraphWebview implements vscode.WebviewViewProvider {
       const configuredLogLimit = config.get<number>("logLimit") ?? DEFAULT_LOG_LIMIT;
       const logLimit = configuredLogLimit + this.logLimitExpansionCount * TEMPORARY_LOG_LIMIT_INCREASE;
       const showChangedFiles = config.get<boolean>("showChangedFiles") ?? false;
-      const logStart = performance.now();
-      const rawEntries = await this.repository.log(getLogRevset(), logLimit, {
-        includeFiles: showChangedFiles,
-        operationId,
-      });
-      const logDuration = performance.now() - logStart;
-      logger.info(`jj log took ${logDuration.toFixed(1)}ms`);
+      const cached = options.reuseEntries ? this.loadedLogEntries : undefined;
+      let rawEntries: LogEntry[] | undefined;
+      if (
+        cached &&
+        cached.repositoryRoot === this.repository.repositoryRoot &&
+        cached.operationId === operationId &&
+        cached.logLimit === logLimit &&
+        cached.includeFiles === showChangedFiles
+      ) {
+        rawEntries = cached.entries;
+      } else {
+        const logStart = performance.now();
+        rawEntries = await this.repository.log(getLogRevset(), logLimit, {
+          includeFiles: showChangedFiles,
+          operationId,
+        });
+        logger.info(`jj log took ${(performance.now() - logStart).toFixed(1)}ms`);
+        this.loadedLogEntries = {
+          repositoryRoot: this.repository.repositoryRoot,
+          operationId,
+          logLimit,
+          includeFiles: showChangedFiles,
+          entries: rawEntries,
+        };
+      }
       const elideImmutableCommits = this.getEffectiveEliding();
       const elidedVisibleImmutableParents = getElidedVisibleImmutableParents(this.repository.repositoryRoot);
       const baseClassification = classifyEdges(rawEntries, {
