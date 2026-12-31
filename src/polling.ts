@@ -49,26 +49,34 @@ export function initInfrastructure(state: ExtensionState) {
     context.subscriptions,
   );
 
+  let selectionUpdate = Promise.resolve();
   context.subscriptions.push(
-    graphWebview.onDidChangeSelection(async (selectedNodes) => {
-      const repoRoot = graphWebview.repository?.repositoryRoot;
-      if (!repoRoot) {
-        return;
-      }
-      const repoSCM = state.workspaceSCM.getByRoot(repoRoot);
-      if (repoSCM) {
-        if (selectedNodes.length === 2) {
-          await repoSCM.setSelectedCommit(undefined);
-          await repoSCM.setDiffSelection(selectedNodes[0].id, selectedNodes[1].id, {
-            fromIsWorkingCopy: selectedNodes[0].currentWorkingCopy,
-            toIsWorkingCopy: selectedNodes[1].currentWorkingCopy,
-          });
-        } else {
-          const changeId = selectedNodes.length === 1 ? selectedNodes[0].id.changeId : undefined;
-          await repoSCM.setDiffSelection();
-          await repoSCM.setSelectedCommit(changeId);
-        }
-      }
+    graphWebview.onDidChangeSelection((selectedNodes) => {
+      selectionUpdate = selectionUpdate
+        .then(async () => {
+          const repoRoot = graphWebview.repository?.repositoryRoot;
+          if (!repoRoot) {
+            return;
+          }
+          const repoSCM = state.workspaceSCM.getByRoot(repoRoot);
+          if (!repoSCM) {
+            return;
+          }
+          if (selectedNodes.length === 2) {
+            await repoSCM.setSelectedCommit(undefined);
+            await repoSCM.setDiffSelection(selectedNodes[0].id, selectedNodes[1].id, {
+              fromIsWorkingCopy: selectedNodes[0].currentWorkingCopy,
+              toIsWorkingCopy: selectedNodes[1].currentWorkingCopy,
+            });
+          } else {
+            const changeId = selectedNodes.length === 1 ? selectedNodes[0].id.changeId : undefined;
+            await repoSCM.setDiffSelection();
+            await repoSCM.setSelectedCommit(changeId);
+          }
+        })
+        .catch((error: unknown) => {
+          logger.error(`Failed to update the graph selection: ${String(error)}`);
+        });
     }),
   );
 
