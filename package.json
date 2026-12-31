@@ -2,7 +2,7 @@
   "name": "jjx",
   "displayName": "Jujutsu X (jjx)",
   "publisher": "jjx",
-  "description": "First-class VS Code integration for Jujutsu (jj) with visual history and fluid workflows",
+  "description": "Jujutsu (jj) version control integration with visual history and fluid workflows",
   "icon": "images/logo.png",
   "version": "1.18.1",
   "engines": {
