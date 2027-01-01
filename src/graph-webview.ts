@@ -67,8 +67,8 @@ export interface RefreshOptions {
    * during which only client-side state changed, such as revealing elided commits.
    */
   reuseEntries?: boolean;
-  /** Show a loading indicator in the graph view while `jj log` runs. Defaults to `true`;
-   * background polling and watching pass `false` to avoid flickering. */
+  /** Show a loading indicator in the graph and operation log views while their jj commands run.
+   * Defaults to `true`; background polling and watching pass `false` to avoid flickering. */
   showProgress?: boolean;
   /** How to scroll the graph across the update. Defaults to `"preserve"`. */
   scrollMode?: GraphScrollMode;

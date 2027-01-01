@@ -99,7 +99,7 @@ export function initInfrastructure(state: ExtensionState) {
     state.workspaceSCM.onDidRepoUpdate(({ repoSCM, operationId, forceRefresh, scrollMode }) => {
       const opLogRepo = operationLogManager.operationLogTreeDataProvider.getSelectedRepo();
       if (opLogRepo && opLogRepo.repositoryRoot === repoSCM.repositoryRoot) {
-        void operationLogManager.refresh({ operationId });
+        void operationLogManager.refresh({ operationId, showProgress: forceRefresh === "force" });
       }
       if (graphWebview.repository && graphWebview.repository.repositoryRoot === repoSCM.repositoryRoot) {
         void graphWebview

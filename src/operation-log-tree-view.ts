@@ -4,6 +4,8 @@ import { getAutoSnapshot } from "./config";
 import type { RefreshOptions } from "./graph-webview";
 import path from "path";
 
+const OPERATION_LOG_VIEW_ID = "jjOperationLog";
+
 export class OperationLogManager {
   subscriptions: {
     dispose(): unknown;
@@ -11,7 +13,7 @@ export class OperationLogManager {
   operationLogTreeView: TreeView<OperationTreeItem>;
 
   constructor(public operationLogTreeDataProvider: OperationLogTreeDataProvider) {
-    this.operationLogTreeView = window.createTreeView<OperationTreeItem>("jjOperationLog", {
+    this.operationLogTreeView = window.createTreeView<OperationTreeItem>(OPERATION_LOG_VIEW_ID, {
       treeDataProvider: operationLogTreeDataProvider,
     });
     const repoRoot = operationLogTreeDataProvider.getSelectedRepo()?.repositoryRoot;
@@ -75,7 +77,11 @@ export class OperationLogTreeDataProvider implements TreeDataProvider<unknown> {
     const ignoreWorkingCopy = options.ignoreWorkingCopy ?? !getAutoSnapshot(repo.repositoryRoot);
     const operationId = options.operationId ?? (await repo.getLatestOperationId({ ignoreWorkingCopy }));
     const prev = this.operationTreeItems;
-    const operations = await repo.operationLog(operationId);
+    const runOperationLog = () => repo.operationLog(operationId);
+    const operations =
+      options.showProgress === false
+        ? await runOperationLog()
+        : await window.withProgress({ location: { viewId: OPERATION_LOG_VIEW_ID } }, runOperationLog);
     this.operationTreeItems = operations.map((op) => new OperationTreeItem(op, repo.repositoryRoot));
     if (
       prev.length !== this.operationTreeItems.length ||
