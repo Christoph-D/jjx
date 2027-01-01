@@ -1,7 +1,7 @@
 import type { Frame, Page } from "@playwright/test";
 import { test, expect, graphPaneHeader, mod, type TestRepo } from "./base-test";
 
-test.use({ customSettings: { "jjx.showChangedFiles": "include-lines" } });
+test.use({ customSettings: { "jjx.showChangedFilesMode": "include-lines" } });
 
 function rowSelector(changeId: string): string {
   return `#nodes > div[data-change-id^="${changeId}/"]`;
@@ -105,7 +105,7 @@ test("committing scrolls the graph to the top", async ({ graphFrame, testRepo, w
 });
 
 test.describe("commitAction = new", () => {
-  test.use({ customSettings: { "jjx.showChangedFiles": "include-lines", "jjx.commitAction": "new" } });
+  test.use({ customSettings: { "jjx.showChangedFilesMode": "include-lines", "jjx.commitAction": "new" } });
 
   test("creating a new change scrolls the graph to the top", async ({ graphFrame, testRepo, workbox }) => {
     await expectSCMInputScrollsGraphToTop(graphFrame, testRepo, workbox, "new change", false);

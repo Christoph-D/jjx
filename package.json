@@ -481,12 +481,12 @@
         },
         {
           "command": "jj.toggleChangedFiles.show",
-          "when": "view == jjGraphWebview && jjGraphView.changedFilesEnabled && !jjGraphView.changedFilesVisible",
+          "when": "view == jjGraphWebview && !jjGraphView.changedFilesVisible",
           "group": "navigation@7"
         },
         {
           "command": "jj.toggleChangedFiles.hide",
-          "when": "view == jjGraphWebview && jjGraphView.changedFilesEnabled && jjGraphView.changedFilesVisible",
+          "when": "view == jjGraphWebview && jjGraphView.changedFilesVisible",
           "group": "navigation@7"
         },
         {
@@ -1042,25 +1042,22 @@
           "description": "When disabled, snapshot the working copy only on explicit operations. When enabled, snapshot the working copy automatically on any file changes.",
           "scope": "resource"
         },
-        "jjx.showChangedFiles": {
+        "jjx.showChangedFilesMode": {
           "type": "string",
-          "default": "disabled",
+          "default": "filenames-only",
           "enum": [
             "include-lines",
-            "filenames-only",
-            "disabled"
+            "filenames-only"
           ],
           "enumItemLabels": [
             "Include Lines Changed",
-            "Show Filenames Only (Faster)",
-            "Disabled (fastest)"
+            "Show Filenames Only (Faster)"
           ],
           "enumDescriptions": [
             "Show changed files with added/removed line counts (slower).",
-            "Show changed files without line counts (faster).",
-            "Do not show changed files for commits in the graph (fastest)."
+            "Show changed files without line counts (faster)."
           ],
-          "description": "⚠️ Experimental: Show changed files for each commit in the graph (similar to `jj log -s`). Clicking a file opens a diff at that revision.",
+          "description": "Changes how changed files are shown for each commit in the graph (similar to `jj log -s`): with or without added/removed line counts.",
           "scope": "resource"
         }
       }

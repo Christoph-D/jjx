@@ -47,7 +47,7 @@ test.describe("auto snapshot disabled", () => {
 
     // Passive view refreshes honor the setting as well: changing a graph setting re-renders the
     // graph (now with changed files) without snapshotting.
-    await testRepo.writeFile(".vscode/settings.json", '{"jjx.showChangedFiles": true}');
+    await testRepo.writeFile(".vscode/settings.json", '{"jjx.showChangedFilesMode": "include-lines"}');
     await graphPaneHeader(scmView).getByRole("button", { name: "Show Changed Files" }).click();
     await expect(graphFrame.locator('[data-role="changed-file"][data-path="a.txt"]')).toBeVisible();
     expect(await latestOperations(testRepo)).toEqual([

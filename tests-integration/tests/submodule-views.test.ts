@@ -30,8 +30,8 @@ const test = base.extend({
   ],
 });
 
-test.describe("with showChangedFiles enabled", () => {
-  test.use({ customSettings: { "jjx.showChangedFiles": "include-lines" } });
+test.describe("with showChangedFilesMode enabled", () => {
+  test.use({ customSettings: { "jjx.showChangedFilesMode": "include-lines" } });
 
   test("git submodule entries are marked in the graph changed-files list and the Details view", async ({
     testRepo,

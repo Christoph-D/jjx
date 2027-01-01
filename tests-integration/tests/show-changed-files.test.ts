@@ -9,21 +9,26 @@ import {
   graphPaneHeader,
 } from "./base-test";
 import path from "path";
-import fs from "fs/promises";
 
-test("showChangedFiles off by default hides changed-files UI", async ({ graphFrame, testRepo, scmView }) => {
+test("showChangedFilesMode defaults to filenames only", async ({ graphFrame, testRepo, scmView }) => {
   await testRepo.commitFile("a.txt", "content a", "commit A");
   await testRepo.commitFile("b.txt", "content b", "commit B");
 
   await expect(graphFrame.locator("#nodes > div").first()).toBeVisible();
   await expect(graphFrame.locator('[data-role="changed-file"]')).toHaveCount(0);
   const graphPane = graphPaneHeader(scmView);
-  await expect(graphPane.getByRole("button", { name: "Show Changed Files" })).toHaveCount(0);
+  const showButton = graphPane.getByRole("button", { name: "Show Changed Files" });
+  await expect(showButton).toBeVisible();
   await expect(graphPane.getByRole("button", { name: "Hide Changed Files" })).toHaveCount(0);
+
+  await showButton.click();
+  const file = graphFrame.locator('[data-role="changed-file"][data-path="a.txt"]');
+  await expect(file).toBeVisible();
+  await expect(file).toHaveText(/a\.txt$/);
 });
 
-test.describe("with showChangedFiles lines included", () => {
-  test.use({ customSettings: { "jjx.showChangedFiles": "include-lines" } });
+test.describe("with showChangedFilesMode lines included", () => {
+  test.use({ customSettings: { "jjx.showChangedFilesMode": "include-lines" } });
 
   test("changed files show per-file added and removed line counts", async ({ graphFrame, testRepo, scmView }) => {
     const baseChange = await testRepo.commitFile("base.txt", "one\ntwo\nthree\n", "base changes");
@@ -44,7 +49,7 @@ test.describe("with showChangedFiles lines included", () => {
     await expect(modifiedFile).toHaveText(/base\.txt\s*\+2\s*-1$/);
   });
 
-  test("showChangedFiles renders files and their context menus", async ({
+  test("showChangedFilesMode renders files and their context menus", async ({
     graphFrame,
     testRepo,
     workbox,
@@ -218,31 +223,5 @@ test.describe("with showChangedFiles lines included", () => {
 
     const aRow = graphFrame.locator("#nodes > div").filter({ hasText: "commit A" });
     await expect(aRow.locator('[data-role="changed-file"][data-path="a.txt"]')).toBeVisible();
-  });
-});
-
-test.describe("with legacy boolean showChangedFiles true", () => {
-  test.use({ customSettings: { "jjx.showChangedFiles": true } });
-
-  test("legacy boolean true setting is migrated and shows filenames only", async ({
-    graphFrame,
-    testRepo,
-    userDataDir,
-    scmView,
-  }) => {
-    await testRepo.commitFile("a.txt", "content a", "commit A");
-
-    await graphPaneHeader(scmView).getByRole("button", { name: "Show Changed Files" }).click();
-    const file = graphFrame.locator('[data-role="changed-file"][data-path="a.txt"]');
-    await expect(file).toBeVisible();
-    await expect(file).toHaveText(/a\.txt$/);
-
-    const settingsPath = path.join(userDataDir, "User", "settings.json");
-    await expect
-      .poll(async () => {
-        const settings = JSON.parse(await fs.readFile(settingsPath, "utf8")) as Record<string, unknown>;
-        return settings["jjx.showChangedFiles"];
-      })
-      .toBe("filenames-only");
   });
 });

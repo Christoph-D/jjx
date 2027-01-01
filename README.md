@@ -39,8 +39,8 @@ control system.
 - Compare two selected changes with a diff or interdiff
 - Create merge changes by selecting multiple changes and then pressing the "+" button
 - Drag & drop changes onto other changes
-- Optionally show each commit's changed files inline in the graph (like `jj log -s`), with one-click diff opening (⚠️
-  experimental, configure with `jjx.showChangedFiles`)
+- Show each commit's changed files inline in the graph (like `jj log -s`), with one-click diff opening (configure how
+  with `jjx.showChangedFilesMode`)
 - Keyboard shortcuts:
   - `ArrowUp` / `ArrowDown`: Move the selection by one change
   - `Shift` + `ArrowUp` / `ArrowDown`: Extend the selection by one change, like a `Shift` + click
@@ -165,25 +165,25 @@ control system.
 
 The following settings can be configured in VS Code's settings:
 
-| Setting                             | Default      | Description                                                                                                                                             |
-| ----------------------------------- | ------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `jjx.autoSnapshot`                  | `true`       | When disabled, snapshot the working copy only on explicit operations. When enabled, snapshot the working copy automatically on any file changes         |
-| `jjx.autoSwitchRepository`          | `true`       | Automatically switch the repository shown in the JJ Graph and Operation Log views to the repository containing the active editor                        |
-| `jjx.autoUpdateStaleWorkspace`      | `true`       | Automatically run `jj workspace update-stale` when the current workspace is stale                                                                       |
-| `jjx.baseWebURL`                    | `""`         | Base URL for the 'Copy URL' feature (e.g., `https://github.com/user/repo`). Overrides `git_web_url()` when set                                          |
-| `jjx.changeDoubleClickAction`       | `"new"`      | Action when double-clicking a change in the graph view: `"edit"` (jj edit) or `"new"` (jj new)                                                          |
-| `jjx.commandTimeout`                | `null`       | Global timeout in milliseconds for all jj commands. If not set, per-command defaults will be used                                                       |
-| `jjx.commitAction`                  | `"commit"`   | Action when pressing Ctrl+Enter in source control: `"commit"` (jj commit) or `"new"` (jj new). Ctrl+Shift+Enter does the same but also opens an editor  |
-| `jjx.elideImmutableCommits`         | `true`       | Hide chains of immutable commits between relevant commits in the graph view                                                                             |
-| `jjx.elidedVisibleImmutableParents` | `1`          | Number of immutable parent commits to show in the log when eliding commits                                                                              |
-| `jjx.enableAnnotations`             | `true`       | Enables in-line blame annotations                                                                                                                       |
-| `jjx.fileClickAction`               | `"diff"`     | Action when clicking a file: `"diff"` (compare to parent), `"at-revision"` (open at clicked revision), or `"working-copy"` (open in working copy)       |
-| `jjx.graphStyle`                    | `"compact"`  | Display style for commits: `"full"` shows all details, `"compact"` shows single line                                                                    |
-| `jjx.jjPath`                        | `""`         | Path to the jj executable. If not set, your PATH and common locations will be searched                                                                  |
-| `jjx.logLimit`                      | `500`        | Maximum number of commits shown in the graph view                                                                                                       |
-| `jjx.pollIntervalSeconds`           | `30`         | Interval in seconds between repository polls. Set to 0 to disable                                                                                       |
-| `jjx.showChangedFiles`              | `"disabled"` | ⚠️ Experimental: Show changed files in the graph: `"include-lines"`, `"filenames-only"`, or `"disabled"`. Clicking a file opens a diff at that revision |
-| `jjx.showTooltips`                  | `true`       | Show tooltips when hovering over commits in the graph view                                                                                              |
+| Setting                             | Default            | Description                                                                                                                                            |
+| ----------------------------------- | ------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `jjx.autoSnapshot`                  | `true`             | When disabled, snapshot the working copy only on explicit operations. When enabled, snapshot the working copy automatically on any file changes        |
+| `jjx.autoSwitchRepository`          | `true`             | Automatically switch the repository shown in the JJ Graph and Operation Log views to the repository containing the active editor                       |
+| `jjx.autoUpdateStaleWorkspace`      | `true`             | Automatically run `jj workspace update-stale` when the current workspace is stale                                                                      |
+| `jjx.baseWebURL`                    | `""`               | Base URL for the 'Copy URL' feature (e.g., `https://github.com/user/repo`). Overrides `git_web_url()` when set                                         |
+| `jjx.changeDoubleClickAction`       | `"new"`            | Action when double-clicking a change in the graph view: `"edit"` (jj edit) or `"new"` (jj new)                                                         |
+| `jjx.commandTimeout`                | `null`             | Global timeout in milliseconds for all jj commands. If not set, per-command defaults will be used                                                      |
+| `jjx.commitAction`                  | `"commit"`         | Action when pressing Ctrl+Enter in source control: `"commit"` (jj commit) or `"new"` (jj new). Ctrl+Shift+Enter does the same but also opens an editor |
+| `jjx.elideImmutableCommits`         | `true`             | Hide chains of immutable commits between relevant commits in the graph view                                                                            |
+| `jjx.elidedVisibleImmutableParents` | `1`                | Number of immutable parent commits to show in the log when eliding commits                                                                             |
+| `jjx.enableAnnotations`             | `true`             | Enables in-line blame annotations                                                                                                                      |
+| `jjx.fileClickAction`               | `"diff"`           | Action when clicking a file: `"diff"` (compare to parent), `"at-revision"` (open at clicked revision), or `"working-copy"` (open in working copy)      |
+| `jjx.graphStyle`                    | `"compact"`        | Display style for commits: `"full"` shows all details, `"compact"` shows single line                                                                   |
+| `jjx.jjPath`                        | `""`               | Path to the jj executable. If not set, your PATH and common locations will be searched                                                                 |
+| `jjx.logLimit`                      | `500`              | Maximum number of commits shown in the graph view                                                                                                      |
+| `jjx.pollIntervalSeconds`           | `30`               | Interval in seconds between repository polls. Set to 0 to disable                                                                                      |
+| `jjx.showChangedFilesMode`          | `"filenames-only"` | Changes how changed files are shown in the graph: `"include-lines"` (slower) or `"filenames-only"` (faster)                                            |
+| `jjx.showTooltips`                  | `true`             | Show tooltips when hovering over commits in the graph view                                                                                             |
 
 ## 🐛 Known issues
 

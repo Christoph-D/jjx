@@ -1011,7 +1011,7 @@ export class JJGraphWebview implements vscode.WebviewViewProvider {
   }
 
   public async showChangedFiles(): Promise<void> {
-    if (!this.repository || getShowChangedFilesMode(this.repository.repositoryRoot) === "disabled") {
+    if (!this.repository) {
       return;
     }
     this.changedFilesVisible = true;
@@ -1020,7 +1020,7 @@ export class JJGraphWebview implements vscode.WebviewViewProvider {
   }
 
   public async hideChangedFiles(): Promise<void> {
-    if (!this.repository || getShowChangedFilesMode(this.repository.repositoryRoot) === "disabled") {
+    if (!this.repository) {
       return;
     }
     this.changedFilesVisible = false;
@@ -1033,17 +1033,13 @@ export class JJGraphWebview implements vscode.WebviewViewProvider {
     await this.updateChangedFilesContext();
   }
 
-  private getChangedFilesState(): { enabled: boolean; visible: boolean; includeLineCounts: boolean } {
-    const mode = this.repository ? getShowChangedFilesMode(this.repository.repositoryRoot) : "disabled";
-    const enabled = mode !== "disabled";
-    const visible = enabled && this.changedFilesVisible;
-    return { enabled, visible, includeLineCounts: visible && mode === "include-lines" };
+  private getChangedFilesState(): { visible: boolean; includeLineCounts: boolean } {
+    const mode = this.repository ? getShowChangedFilesMode(this.repository.repositoryRoot) : "filenames-only";
+    const visible = this.changedFilesVisible;
+    return { visible, includeLineCounts: visible && mode === "include-lines" };
   }
 
-  private async updateChangedFilesContext(
-    state: { enabled: boolean; visible: boolean } = this.getChangedFilesState(),
-  ): Promise<void> {
-    await vscode.commands.executeCommand("setContext", "jjGraphView.changedFilesEnabled", state.enabled);
+  private async updateChangedFilesContext(state: { visible: boolean } = this.getChangedFilesState()): Promise<void> {
     await vscode.commands.executeCommand("setContext", "jjGraphView.changedFilesVisible", state.visible);
   }
 

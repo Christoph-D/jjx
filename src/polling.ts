@@ -221,13 +221,13 @@ export function createPolling(
         e.affectsConfiguration("jjx.elideImmutableCommits") ||
         e.affectsConfiguration("jjx.elidedVisibleImmutableParents") ||
         e.affectsConfiguration("jjx.showTooltips") ||
-        e.affectsConfiguration("jjx.showChangedFiles")
+        e.affectsConfiguration("jjx.showChangedFilesMode")
       ) {
         if (state.graphWebview) {
           if (e.affectsConfiguration("jjx.elideImmutableCommits")) {
             await state.graphWebview.resetElideOverride();
           }
-          if (e.affectsConfiguration("jjx.showChangedFiles")) {
+          if (e.affectsConfiguration("jjx.showChangedFilesMode")) {
             await state.graphWebview.resetChangedFilesVisibility();
           }
           await state.graphWebview.refresh();
