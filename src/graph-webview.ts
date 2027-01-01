@@ -28,7 +28,7 @@ import {
 } from "./graph-protocol";
 import { classifyEdges, insertSyntheticNodes, getUniqueEntryId, type SyntheticNodeInfo } from "./elided-edges";
 import { logger } from "./logger";
-import { getLogRevset, getElidedVisibleImmutableParents, getAutoSnapshot } from "./config";
+import { getLogRevset, getElidedVisibleImmutableParents, getAutoSnapshot, getShowChangedFilesMode } from "./config";
 import { DEFAULT_LOG_LIMIT, ELIDED_EXPANSION_LIMIT } from "./constants";
 import { SplitWebview } from "./split-webview";
 import { toJJUri } from "./uri";
@@ -72,6 +72,7 @@ interface LoadedLogEntries {
   operationId: string;
   logLimit: number;
   includeFiles: boolean;
+  includeLineCounts: boolean;
   entries: LogEntry[];
 }
 
@@ -1051,7 +1052,9 @@ export class JJGraphWebview implements vscode.WebviewViewProvider {
 
       const configuredLogLimit = config.get<number>("logLimit") ?? DEFAULT_LOG_LIMIT;
       const logLimit = configuredLogLimit + this.logLimitExpansionCount * TEMPORARY_LOG_LIMIT_INCREASE;
-      const showChangedFiles = config.get<boolean>("showChangedFiles") ?? false;
+      const showChangedFilesMode = getShowChangedFilesMode(this.repository.repositoryRoot);
+      const showChangedFiles = showChangedFilesMode !== "disabled";
+      const includeLineCounts = showChangedFilesMode === "include-lines";
       const cached = options.reuseEntries ? this.loadedLogEntries : undefined;
       let rawEntries: LogEntry[] | undefined;
       if (
@@ -1059,13 +1062,15 @@ export class JJGraphWebview implements vscode.WebviewViewProvider {
         cached.repositoryRoot === this.repository.repositoryRoot &&
         cached.operationId === operationId &&
         cached.logLimit === logLimit &&
-        cached.includeFiles === showChangedFiles
+        cached.includeFiles === showChangedFiles &&
+        cached.includeLineCounts === includeLineCounts
       ) {
         rawEntries = cached.entries;
       } else {
         const logStart = performance.now();
         rawEntries = await this.repository.log(getLogRevset(), logLimit, {
           includeFiles: showChangedFiles,
+          includeLineCounts,
           operationId,
         });
         logger.info(`jj log took ${(performance.now() - logStart).toFixed(1)}ms`);
@@ -1074,6 +1079,7 @@ export class JJGraphWebview implements vscode.WebviewViewProvider {
           operationId,
           logLimit,
           includeFiles: showChangedFiles,
+          includeLineCounts,
           entries: rawEntries,
         };
       }
@@ -1359,6 +1365,8 @@ function parseJJLogJson(
               : {}),
             conflict: f.isConflict ?? f.type === "X",
             ...(f.isSubmodule ? { submodule: true } : {}),
+            ...(f.linesAdded !== undefined ? { linesAdded: f.linesAdded } : {}),
+            ...(f.linesRemoved !== undefined ? { linesRemoved: f.linesRemoved } : {}),
           }))
         : undefined;
 

@@ -400,13 +400,33 @@ const PATH_LOG_FIELDS: TemplateFields = {
   },
 };
 
+const DIFF_STAT_FILES_FIELD: TemplateFields = {
+  diff_stat_files: {
+    type: "array",
+    expr: "self.diff().stat().files()",
+    loopVar: "stat",
+    contents: {
+      path: { type: "string", expr: "stat.path().display()" },
+      lines_added: { type: "number", expr: "stat.lines_added()" },
+      lines_removed: { type: "number", expr: "stat.lines_removed()" },
+    },
+  },
+};
+
 /**
  * Builds the `jj log` JSON template. When `includeFiles` is true, the template
- * additionally includes per-file change data (`diff_files` and
- * `conflicted_files`), mirroring `SHOW_ENTRY_FIELDS`.
+ * additionally includes per-file change data (`diff_files`, `conflicted_files`),
+ * mirroring `SHOW_ENTRY_FIELDS`. When `includeLineCounts` is also true, it includes
+ * per-file line counts (`diff_stat_files`), which requires computing diff stats.
  */
-export function buildLogTemplate(opts?: { includeFiles?: boolean }): string {
-  const fields: TemplateFields = opts?.includeFiles ? { ...LOG_ENTRY_FIELDS, ...DIFF_FILES_FIELD } : LOG_ENTRY_FIELDS;
+export function buildLogTemplate(opts?: { includeFiles?: boolean; includeLineCounts?: boolean }): string {
+  const fields: TemplateFields = opts?.includeFiles
+    ? {
+        ...LOG_ENTRY_FIELDS,
+        ...DIFF_FILES_FIELD,
+        ...(opts.includeLineCounts ? DIFF_STAT_FILES_FIELD : {}),
+      }
+    : LOG_ENTRY_FIELDS;
   return generateTemplate(fields);
 }
 

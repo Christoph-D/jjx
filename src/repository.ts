@@ -147,6 +147,7 @@ export interface GetUntrackedFilesOptions extends ReadOptions {
 
 export interface LogOptions extends ReadOptions {
   includeFiles?: boolean;
+  includeLineCounts?: boolean;
 }
 
 export interface LogPathsOptions extends ReadOptions {
@@ -1064,7 +1065,9 @@ export class JJRepository {
   }
 
   async log(rev: string, limit: number = 100, options: LogOptions = {}): Promise<LogEntry[]> {
-    const template = options.includeFiles ? buildLogTemplate({ includeFiles: true }) : LOG_TEMPLATE;
+    const template = options.includeFiles
+      ? buildLogTemplate({ includeFiles: true, includeLineCounts: options.includeLineCounts })
+      : LOG_TEMPLATE;
     const output = (
       await this.jjCommandRead(["log", "-r", rev, "-n", limit.toString(), "-T", template], options)
     ).toString();
@@ -1084,11 +1087,33 @@ export class JJRepository {
 
     if (options.includeFiles) {
       for (const entry of entries) {
-        entry.fileStatuses = parseFileStatuses(
+        const lineCounts = options.includeLineCounts
+          ? new Map(
+              (entry.diff_stat_files ?? []).map((f) => [
+                toForwardSlashes(path.normalize(f.path)),
+                { added: f.lines_added, removed: f.lines_removed },
+              ]),
+            )
+          : undefined;
+        const { fileStatuses } = parseFileStatuses(
           entry.diff_files ?? [],
           entry.conflicted_files ?? [],
           this.repositoryRoot,
-        ).fileStatuses;
+        );
+        if (lineCounts) {
+          for (const fileStatus of fileStatuses) {
+            if (fileStatus.isSubmodule) {
+              continue;
+            }
+            const relativePath = toForwardSlashes(repositoryRelativePath(this.repositoryRoot, fileStatus.path));
+            const counts = lineCounts.get(relativePath);
+            if (counts) {
+              fileStatus.linesAdded = counts.added;
+              fileStatus.linesRemoved = counts.removed;
+            }
+          }
+        }
+        entry.fileStatuses = fileStatuses;
       }
     }
 

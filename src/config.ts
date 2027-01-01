@@ -95,3 +95,60 @@ export function getAutoSnapshot(repositoryRoot: string): boolean {
   const config = vscode.workspace.getConfiguration("jjx", toWorkspaceUri(repositoryRoot));
   return config.get<boolean>("autoSnapshot") ?? true;
 }
+
+export type ShowChangedFilesMode = "include-lines" | "filenames-only" | "disabled";
+
+const SHOW_CHANGED_FILES_SETTING = "showChangedFiles";
+
+export function normalizeShowChangedFilesMode(value: unknown): ShowChangedFilesMode {
+  if (value === true) {
+    return "filenames-only";
+  }
+  if (value === "include-lines" || value === "filenames-only" || value === "disabled") {
+    return value;
+  }
+  return "disabled";
+}
+
+export function getShowChangedFilesMode(repositoryRoot?: string): ShowChangedFilesMode {
+  const config = vscode.workspace.getConfiguration(
+    "jjx",
+    repositoryRoot !== undefined ? toWorkspaceUri(repositoryRoot) : undefined,
+  );
+  return normalizeShowChangedFilesMode(config.get<unknown>(SHOW_CHANGED_FILES_SETTING));
+}
+
+/**
+ * Migrates the legacy boolean `jjx.showChangedFiles` values to the string enum. `true` meant
+ * showing filenames without line counts, so it maps to `filenames-only`.
+ */
+export async function migrateShowChangedFilesSetting(): Promise<void> {
+  const migrateBooleanValue = async (
+    config: vscode.WorkspaceConfiguration,
+    value: unknown,
+    target: vscode.ConfigurationTarget,
+  ) => {
+    if (typeof value === "boolean") {
+      await config.update(SHOW_CHANGED_FILES_SETTING, normalizeShowChangedFilesMode(value), target);
+    }
+  };
+
+  const config = vscode.workspace.getConfiguration("jjx");
+  const inspected = config.inspect<unknown>(SHOW_CHANGED_FILES_SETTING);
+  if (inspected) {
+    await migrateBooleanValue(config, inspected.globalValue, vscode.ConfigurationTarget.Global);
+    await migrateBooleanValue(config, inspected.workspaceValue, vscode.ConfigurationTarget.Workspace);
+  }
+
+  for (const folder of vscode.workspace.workspaceFolders ?? []) {
+    const folderConfig = vscode.workspace.getConfiguration("jjx", folder.uri);
+    const folderInspected = folderConfig.inspect<unknown>(SHOW_CHANGED_FILES_SETTING);
+    if (folderInspected) {
+      await migrateBooleanValue(
+        folderConfig,
+        folderInspected.workspaceFolderValue,
+        vscode.ConfigurationTarget.WorkspaceFolder,
+      );
+    }
+  }
+}

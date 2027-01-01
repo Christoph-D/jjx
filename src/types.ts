@@ -53,6 +53,8 @@ export type FileStatus = {
   isConflict?: boolean;
   // True for a git submodule (gitlink) entry, which jj lists like a file but cannot show or diff.
   isSubmodule?: boolean;
+  linesAdded?: number;
+  linesRemoved?: number;
 };
 
 export interface Change {
@@ -130,6 +132,12 @@ export interface DiffFileEntry {
   is_submodule?: boolean;
 }
 
+export interface DiffStatFileEntry {
+  path: string;
+  lines_added: number;
+  lines_removed: number;
+}
+
 export interface LogEntry {
   change_id: string;
   change_id_shortest: string;
@@ -162,6 +170,7 @@ export interface LogEntry {
   remote_tags: LogEntryRemoteRef[];
   working_copies: string[];
   diff_files?: DiffFileEntry[];
+  diff_stat_files?: DiffStatFileEntry[];
   conflicted_files?: string[];
   fileStatuses?: FileStatus[];
 }

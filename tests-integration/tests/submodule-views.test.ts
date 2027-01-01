@@ -31,7 +31,7 @@ const test = base.extend({
 });
 
 test.describe("with showChangedFiles enabled", () => {
-  test.use({ customSettings: { "jjx.showChangedFiles": true } });
+  test.use({ customSettings: { "jjx.showChangedFiles": "include-lines" } });
 
   test("git submodule entries are marked in the graph changed-files list and the Details view", async ({
     testRepo,
@@ -55,9 +55,9 @@ test.describe("with showChangedFiles enabled", () => {
       await expect(childFile).toHaveText(/child\s*\(submodule\)/);
       await expect(childFile).toHaveAttribute("title", "Submodule diff unavailable");
 
-      // A regular file of the same commit keeps its plain look.
+      // A regular file of the same commit keeps its plain look plus its line delta.
       await expect(readmeFile).toBeVisible();
-      await expect(readmeFile).toHaveText(/README\.md$/);
+      await expect(readmeFile).toHaveText(/README\.md\s*\+1$/);
       await expect(readmeFile).toHaveAttribute("title", "Open diff");
     });
 

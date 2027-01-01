@@ -617,6 +617,12 @@ const ChangedFileList = memo(function ChangedFileList({ change }: { change: Regu
             {f.conflict ? "!" : ""}
           </span>
           <span class={styles.changedFilePath}>{f.path}</span>
+          {f.linesAdded !== undefined && f.linesAdded > 0 && (
+            <span class={`${styles.changedFileDetail} ${styles.changedFileAdded}`}>+{f.linesAdded}</span>
+          )}
+          {f.linesRemoved !== undefined && f.linesRemoved > 0 && (
+            <span class={`${styles.changedFileDetail} ${styles.changedFileRemoved}`}>-{f.linesRemoved}</span>
+          )}
           {f.submodule && <span class={styles.changedFileDetail}>(submodule)</span>}
         </div>
       ))}

@@ -199,6 +199,20 @@ describe("TemplateBuilder Test Suite", () => {
     assert.ok(result.includes("f.path().display()"));
   });
 
+  it("buildLogTemplate({ includeFiles: true }) omits per-file line counts unless requested", () => {
+    const filenamesOnly = buildLogTemplate({ includeFiles: true });
+    assert.ok(!filenamesOnly.includes("diff_stat_files"));
+    assert.ok(!filenamesOnly.includes("self.diff().stat().files()"));
+
+    const withLines = buildLogTemplate({ includeFiles: true, includeLineCounts: true });
+    assert.ok(withLines.includes("diff_stat_files"));
+    assert.ok(withLines.includes("self.diff().stat().files()"));
+    assert.ok(withLines.includes("stat.lines_added()"));
+    assert.ok(withLines.includes("stat.lines_removed()"));
+    assert.ok(!buildLogTemplate().includes("diff_stat_files"), "no line counts unless files are included");
+    assert.ok(!buildDetailsTemplate().includes("diff_stat_files"));
+  });
+
   it("every template listing diff files flags git submodules via file_type() on both sides", () => {
     const isSubmoduleFragment =
       '\\"is_submodule\\": " ++ ' +

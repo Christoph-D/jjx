@@ -8,6 +8,7 @@ import {
   expectClipboard,
 } from "./base-test";
 import path from "path";
+import fs from "fs/promises";
 
 test("showChangedFiles off by default hides changed-files UI", async ({ graphFrame, testRepo }) => {
   await testRepo.commitFile("a.txt", "content a", "commit A");
@@ -17,8 +18,25 @@ test("showChangedFiles off by default hides changed-files UI", async ({ graphFra
   await expect(graphFrame.locator('[data-role="changed-file"]')).toHaveCount(0);
 });
 
-test.describe("with showChangedFiles enabled", () => {
-  test.use({ customSettings: { "jjx.showChangedFiles": true } });
+test.describe("with showChangedFiles lines included", () => {
+  test.use({ customSettings: { "jjx.showChangedFiles": "include-lines" } });
+
+  test("changed files show per-file added and removed line counts", async ({ graphFrame, testRepo }) => {
+    const baseChange = await testRepo.commitFile("base.txt", "one\ntwo\nthree\n", "base changes");
+    await testRepo.writeFile("base.txt", "one\nTWO\nthree\nfour\n");
+    const modifyChange = await testRepo.commit("modify base");
+
+    const baseRow = graphFrame.locator(`#nodes > div[data-change-id^="${baseChange}/"]`);
+    const addedFile = baseRow.locator('[data-role="changed-file"][data-path="base.txt"]');
+    await expect(addedFile).toBeVisible();
+    await expect(addedFile).toHaveText(/base\.txt\s*\+3$/);
+    await expect(addedFile).not.toContainText(/ -\d/);
+
+    const modifyRow = graphFrame.locator(`#nodes > div[data-change-id^="${modifyChange}/"]`);
+    const modifiedFile = modifyRow.locator('[data-role="changed-file"][data-path="base.txt"]');
+    await expect(modifiedFile).toBeVisible();
+    await expect(modifiedFile).toHaveText(/base\.txt\s*\+2\s*-1$/);
+  });
 
   test("showChangedFiles renders files and their context menus", async ({
     graphFrame,
@@ -178,5 +196,29 @@ test.describe("with showChangedFiles enabled", () => {
       await expect(plainFile).not.toHaveAttribute("data-conflict", "");
       await expect(plainFile.locator("span").first()).toHaveText("A");
     });
+  });
+});
+
+test.describe("with legacy boolean showChangedFiles true", () => {
+  test.use({ customSettings: { "jjx.showChangedFiles": true } });
+
+  test("legacy boolean true setting is migrated and shows filenames only", async ({
+    graphFrame,
+    testRepo,
+    userDataDir,
+  }) => {
+    await testRepo.commitFile("a.txt", "content a", "commit A");
+
+    const file = graphFrame.locator('[data-role="changed-file"][data-path="a.txt"]');
+    await expect(file).toBeVisible();
+    await expect(file).toHaveText(/a\.txt$/);
+
+    const settingsPath = path.join(userDataDir, "User", "settings.json");
+    await expect
+      .poll(async () => {
+        const settings = JSON.parse(await fs.readFile(settingsPath, "utf8")) as Record<string, unknown>;
+        return settings["jjx.showChangedFiles"];
+      })
+      .toBe("filenames-only");
   });
 });

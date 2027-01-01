@@ -213,3 +213,13 @@
   flex: none;
   margin-left: 6px;
 }
+
+.changedFileDetail.changedFileAdded {
+  color: var(--vscode-jjDecoration-addedResourceForeground, var(--vscode-gitDecoration-addedResourceForeground));
+  font-weight: 600;
+}
+
+.changedFileDetail.changedFileRemoved {
+  color: var(--vscode-jjDecoration-deletedResourceForeground, var(--vscode-gitDecoration-deletedResourceForeground));
+  font-weight: 600;
+}

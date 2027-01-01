@@ -21,6 +21,8 @@ export interface ChangedFile {
   conflict: boolean;
   // True for a git submodule (gitlink) entry, which jj lists like a file but cannot show or diff.
   submodule?: boolean;
+  linesAdded?: number;
+  linesRemoved?: number;
 }
 
 interface ChangeNodeBase {

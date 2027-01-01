@@ -1026,8 +1026,23 @@
           "scope": "resource"
         },
         "jjx.showChangedFiles": {
-          "type": "boolean",
-          "default": false,
+          "type": "string",
+          "default": "disabled",
+          "enum": [
+            "include-lines",
+            "filenames-only",
+            "disabled"
+          ],
+          "enumItemLabels": [
+            "Include Lines Changed",
+            "Show Filenames Only (Faster)",
+            "Disabled (fastest)"
+          ],
+          "enumDescriptions": [
+            "Show changed files with added/removed line counts (slower).",
+            "Show changed files without line counts (faster).",
+            "Do not show changed files for commits in the graph (fastest)."
+          ],
           "description": "⚠️ Experimental: Show changed files for each commit in the graph (similar to `jj log -s`). Clicking a file opens a diff at that revision.",
           "scope": "resource"
         }

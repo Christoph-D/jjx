@@ -1,6 +1,6 @@
 import * as vscode from "vscode";
 import "./repository";
-import { initExtensionDir } from "./config";
+import { initExtensionDir, migrateShowChangedFilesSetting } from "./config";
 import { WorkspaceSourceControlManager } from "./source-control";
 import { JJDecorationProvider } from "./decoration-provider";
 import { initLogger, logger } from "./logger";
@@ -26,6 +26,14 @@ export async function activate(context: vscode.ExtensionContext) {
   logger.info("Extension activated");
 
   initExtensionDir(context.extensionUri);
+
+  try {
+    await migrateShowChangedFilesSetting();
+  } catch (error) {
+    logger.warn(
+      `Failed to migrate jjx.showChangedFiles setting: ${error instanceof Error ? error.message : String(error)}`,
+    );
+  }
 
   try {
     const ipcServer = await createIPCServer();
