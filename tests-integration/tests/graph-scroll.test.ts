@@ -1,5 +1,5 @@
 import type { Frame, Page } from "@playwright/test";
-import { test, expect, graphPaneHeader, mod, type TestRepo } from "./base-test";
+import { test, expect, clickGraphMenuItem, graphPaneHeader, mod, type TestRepo } from "./base-test";
 
 test.use({ customSettings: { "jjx.showChangedFilesMode": "include-lines" } });
 

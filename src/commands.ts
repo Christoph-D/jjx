@@ -1055,7 +1055,9 @@ export function registerInitCommands(state: ExtensionState): void {
       }
       const repository = state.graphWebview!.repository!;
       await repository.new(undefined, selectedNodes);
-      await state.workspaceSCM.getByRoot(repository.repositoryRoot)?.checkForUpdates(undefined, "force");
+      await state.workspaceSCM
+        .getByRoot(repository.repositoryRoot)
+        ?.checkForUpdates(undefined, "force", { preserveGraphScroll: false });
     },
     { errorPrefix: "Failed to create change" },
   );

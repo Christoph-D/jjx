@@ -172,13 +172,14 @@ export class JJGraphWebview implements vscode.WebviewViewProvider {
             const changeDoubleClickAction = config.get<string>("changeDoubleClickAction") || "edit";
             if (changeDoubleClickAction === "new") {
               await repo.new(undefined, [message.changeId]);
+              await this.refresh({ preserveScroll: false });
             } else {
               if (message.changeId === rootChangeId) {
                 return;
               }
               await repo.editRetryImmutable(message.changeId);
+              await this.refresh();
             }
-            await this.refresh();
           } catch (error: unknown) {
             showErrorMessage("Failed to switch to change", error);
           }
@@ -199,7 +200,9 @@ export class JJGraphWebview implements vscode.WebviewViewProvider {
           }
           break;
         case "newChildChange":
-          await this.withRefresh("create new child change", () => repo.new(undefined, message.changeIds));
+          await this.withRefresh("create new child change", () => repo.new(undefined, message.changeIds), undefined, {
+            preserveScroll: false,
+          });
           break;
         case "selectChange": {
           // Elided ("~") nodes can never be selected.
@@ -953,7 +956,12 @@ export class JJGraphWebview implements vscode.WebviewViewProvider {
     }
   }
 
-  private async withRefresh(errorLabel: string, fn: () => Promise<unknown>, onDone?: () => void): Promise<void> {
+  private async withRefresh(
+    errorLabel: string,
+    fn: () => Promise<unknown>,
+    onDone?: () => void,
+    refreshOptions?: RefreshOptions,
+  ): Promise<void> {
     let done = false;
     const notifyDone = () => {
       if (!done) {
@@ -964,7 +972,7 @@ export class JJGraphWebview implements vscode.WebviewViewProvider {
     try {
       await fn();
       notifyDone();
-      await this.refresh();
+      await this.refresh(refreshOptions);
     } catch (error: unknown) {
       notifyDone();
       // Cancellation is user-initiated. The cancel handler reports it,
