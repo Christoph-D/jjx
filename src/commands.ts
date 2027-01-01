@@ -408,7 +408,7 @@ async function createChange(
     }
   }
   sourceControl.inputBox.value = "";
-  await repoSCM?.checkForUpdates(undefined, "force");
+  await repoSCM?.checkForUpdates(undefined, "force", { preserveGraphScroll: false });
 }
 
 /**

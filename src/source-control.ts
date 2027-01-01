@@ -105,11 +105,13 @@ export class WorkspaceSourceControlManager {
     repoSCM: RepositorySourceControlManager;
     operationId?: string;
     forceRefresh: ForceRefresh;
+    preserveGraphScroll?: boolean;
   }>();
   readonly onDidRepoUpdate: vscode.Event<{
     repoSCM: RepositorySourceControlManager;
     operationId?: string;
     forceRefresh: ForceRefresh;
+    preserveGraphScroll?: boolean;
   }> = this._onDidRepoUpdate.event;
 
   constructor(private decorationProvider: JJDecorationProvider) {
@@ -287,7 +289,12 @@ export class WorkspaceSourceControlManager {
       );
       repoSCM.onDidUpdate(
         (e) => {
-          this._onDidRepoUpdate.fire({ repoSCM, operationId: e?.operationId, forceRefresh: e.forceRefresh });
+          this._onDidRepoUpdate.fire({
+            repoSCM,
+            operationId: e?.operationId,
+            forceRefresh: e.forceRefresh,
+            preserveGraphScroll: e.preserveGraphScroll,
+          });
         },
         undefined,
         repoSCM.subscriptions,
@@ -485,10 +492,20 @@ class RepositorySourceControlManager {
   // True when a "force" refresh was requested while another refresh was already in flight. The
   // next refresh honors it so the force intent is not dropped by coalescing.
   forceRefreshPending = false;
+  // True when a refresh requested while another was in flight should scroll the graph to the top.
+  preserveGraphScrollPending: boolean | undefined;
   private cancellationTokenSource = new vscode.CancellationTokenSource();
 
-  private _onDidUpdate = new vscode.EventEmitter<{ operationId?: string; forceRefresh: ForceRefresh }>();
-  readonly onDidUpdate: vscode.Event<{ operationId?: string; forceRefresh: ForceRefresh }> = this._onDidUpdate.event;
+  private _onDidUpdate = new vscode.EventEmitter<{
+    operationId?: string;
+    forceRefresh: ForceRefresh;
+    preserveGraphScroll?: boolean;
+  }>();
+  readonly onDidUpdate: vscode.Event<{
+    operationId?: string;
+    forceRefresh: ForceRefresh;
+    preserveGraphScroll?: boolean;
+  }> = this._onDidUpdate.event;
 
   operationId: string | undefined;
   fileStatusesByChange: Map<string, FileStatus[]> = new Map();
@@ -621,12 +638,19 @@ class RepositorySourceControlManager {
     this.sourceControl.inputBox.placeholder = "Commit Message... (Ctrl+Enter or Shift+Ctrl+Enter)";
   }
 
-  async checkForUpdates(token: vscode.CancellationToken | undefined, forceRefresh: ForceRefresh) {
+  async checkForUpdates(
+    token: vscode.CancellationToken | undefined,
+    forceRefresh: ForceRefresh,
+    options?: { preserveGraphScroll?: boolean },
+  ) {
     const effectiveToken = token ?? this.cancellationTokenSource.token;
     if (forceRefresh === "force") {
       // Register the intent up front so it is not dropped when this call is coalesced onto an
       // in-flight refresh below.
       this.forceRefreshPending = true;
+    }
+    if (options?.preserveGraphScroll === false) {
+      this.preserveGraphScrollPending = false;
     }
 
     // Loop instead of just awaiting an in-flight refresh so that a "force" request is never lost
@@ -641,13 +665,19 @@ class RepositorySourceControlManager {
         continue;
       }
       const pendingForce = this.forceRefreshPending;
+      const pendingPreserveGraphScroll = this.preserveGraphScrollPending;
       // An if-changed caller that already joined a refresh is done unless a force is pending.
-      if (!pendingForce && observedRefresh) {
+      if (!pendingForce && pendingPreserveGraphScroll === undefined && observedRefresh) {
         return;
       }
       this.forceRefreshPending = false;
+      this.preserveGraphScrollPending = undefined;
       const refreshForce: ForceRefresh = pendingForce ? "force" : "if-changed";
-      this.checkForUpdatesPromise = this.checkForUpdatesWithDeadline(effectiveToken, refreshForce);
+      this.checkForUpdatesPromise = this.checkForUpdatesWithDeadline(
+        effectiveToken,
+        refreshForce,
+        pendingPreserveGraphScroll,
+      );
       try {
         await this.checkForUpdatesPromise;
       } finally {
@@ -666,6 +696,7 @@ class RepositorySourceControlManager {
   private async checkForUpdatesWithDeadline(
     token: vscode.CancellationToken,
     forceRefresh: ForceRefresh,
+    preserveGraphScroll?: boolean,
   ): Promise<void> {
     const deadlineCancellation = new vscode.CancellationTokenSource();
     const parentCancellation = token.onCancellationRequested(() => deadlineCancellation.cancel());
@@ -677,7 +708,7 @@ class RepositorySourceControlManager {
       deadlineCancellation.cancel();
     }, TIMEOUTS.REFRESH_DEADLINE);
     try {
-      await this.checkForUpdatesUnsafe(deadlineCancellation.token, forceRefresh);
+      await this.checkForUpdatesUnsafe(deadlineCancellation.token, forceRefresh, preserveGraphScroll);
     } catch (e) {
       if (!(e instanceof CancelledError)) {
         throw e;
@@ -692,7 +723,11 @@ class RepositorySourceControlManager {
   /**
    * This should never be called concurrently.
    */
-  async checkForUpdatesUnsafe(token: vscode.CancellationToken, forceRefresh: ForceRefresh) {
+  async checkForUpdatesUnsafe(
+    token: vscode.CancellationToken,
+    forceRefresh: ForceRefresh,
+    preserveGraphScroll?: boolean,
+  ) {
     // Only an explicit refresh snapshots the working copy; automatic refreshes (polling, file
     // watcher) do so only if jjx.autoSnapshot is enabled. Without a snapshot, jj never
     // reports a stale working copy, so stale handling below is limited to snapshotting refreshes.
@@ -714,11 +749,11 @@ class RepositorySourceControlManager {
           return;
         }
         if (didAutoUpdate) {
-          await this.checkForUpdatesUnsafe(token, forceRefresh);
+          await this.checkForUpdatesUnsafe(token, forceRefresh, preserveGraphScroll);
           return;
         }
         // Need to update the graph view to show the stale state.
-        this._onDidUpdate.fire({ forceRefresh });
+        this._onDidUpdate.fire({ forceRefresh, preserveGraphScroll });
       }
       throw error;
     }
@@ -744,7 +779,7 @@ class RepositorySourceControlManager {
       // watchdog aborted) retries the same operation on the next poll.
       this.operationId = latestOperationId;
 
-      this._onDidUpdate.fire({ operationId: latestOperationId, forceRefresh });
+      this._onDidUpdate.fire({ operationId: latestOperationId, forceRefresh, preserveGraphScroll });
     }
   }
 

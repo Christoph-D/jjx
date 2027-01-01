@@ -55,7 +55,7 @@ export function Graph() {
       if (firstChangeIdRef.current) {
         changeIdHorizontalOffset.value = firstChangeIdRef.current.offsetWidth;
       }
-      if (!restoreScrollAnchor(scrollAnchors.value) && scrollY.value > 0) {
+      if (!restoreScrollAnchor(scrollAnchors.value)) {
         window.scrollTo(0, scrollY.value);
       }
     });

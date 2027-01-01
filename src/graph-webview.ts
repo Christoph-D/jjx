@@ -69,6 +69,8 @@ export interface RefreshOptions {
   /** Show a loading indicator in the graph view while `jj log` runs. Defaults to `true`;
    * background polling and watching pass `false` to avoid flickering. */
   showProgress?: boolean;
+  /** Keep the current scroll position across the update. Defaults to `true`; pass `false` to scroll to the top. */
+  preserveScroll?: boolean;
 }
 
 interface LoadedLogEntries {
@@ -1260,7 +1262,7 @@ export class JJGraphWebview implements vscode.WebviewViewProvider {
         graphStyle,
         maxPrefixLength,
         offsetWidth,
-        preserveScroll: true,
+        preserveScroll: options.preserveScroll ?? true,
         showTooltips: config.get<boolean>("showTooltips") ?? true,
         showChangedFiles,
         supportsTagTracking,
@@ -1276,7 +1278,7 @@ export class JJGraphWebview implements vscode.WebviewViewProvider {
       if (error instanceof StaleWorkingCopyError) {
         const didAutoUpdate = await this.repository.tryAutoUpdateStale();
         if (didAutoUpdate) {
-          await this.refresh({ showProgress: options.showProgress });
+          await this.refresh({ showProgress: options.showProgress, preserveScroll: options.preserveScroll });
           return;
         }
         const msg: ExtensionToWebviewMessage = {

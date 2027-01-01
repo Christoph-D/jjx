@@ -1,5 +1,5 @@
-import type { Frame } from "@playwright/test";
-import { test, expect, graphPaneHeader } from "./base-test";
+import type { Frame, Page } from "@playwright/test";
+import { test, expect, graphPaneHeader, mod, type TestRepo } from "./base-test";
 
 test.use({ customSettings: { "jjx.showChangedFiles": "include-lines" } });
 
@@ -20,6 +20,15 @@ async function scrollRowToTop(graphFrame: Frame, changeId: string): Promise<void
 
 async function expectRowAtTop(graphFrame: Frame, changeId: string): Promise<void> {
   await expect.poll(async () => Math.abs(await rowTop(graphFrame, changeId))).toBeLessThan(2);
+}
+
+async function focusSCMInput(workbox: Page): Promise<void> {
+  const scmEditor = workbox.locator(".scm-view .scm-editor").first();
+  await expect(async () => {
+    await scmEditor.click({ timeout: 5000 });
+    const focused = await workbox.evaluate(() => !!document.activeElement?.closest(".scm-view .scm-editor"));
+    expect(focused).toBe(true);
+  }).toPass();
 }
 
 test("toggling changed files keeps the top commit in place", async ({ graphFrame, testRepo, scmView }) => {
@@ -57,6 +66,49 @@ test("toggling changed files keeps the top commit in place", async ({ graphFrame
     await expectRowAtTop(graphFrame, targetChangeId);
     const scrollAfterHide = await graphFrame.evaluate(() => window.scrollY);
     expect(scrollAfterHide).toBeLessThan(scrollBefore + 10);
+  });
+});
+
+async function expectSCMInputScrollsGraphToTop(
+  graphFrame: Frame,
+  testRepo: TestRepo,
+  workbox: Page,
+  description: string,
+  checkDescriptionOnParent: boolean,
+): Promise<void> {
+  test.slow();
+
+  let targetChangeId = "";
+  for (let i = 1; i <= 35; i++) {
+    const changeId = await testRepo.commitFile(`file-${i}.txt`, `content ${i}\n`, `commit ${i}`);
+    if (i === 28) {
+      targetChangeId = changeId;
+    }
+  }
+
+  await scrollRowToTop(graphFrame, targetChangeId);
+  expect(await graphFrame.evaluate(() => window.scrollY)).toBeGreaterThan(0);
+
+  await testRepo.writeFile("new.txt", "new content\n");
+  await focusSCMInput(workbox);
+  await workbox.keyboard.type(description);
+  await workbox.keyboard.press(`${mod}+Enter`);
+
+  const descriptionRev = checkDescriptionOnParent ? "@-" : "@";
+  await expect.poll(async () => (await testRepo.log(descriptionRev))[0]?.description.trim()).toBe(description);
+  const workingCopyChangeId = (await testRepo.log("@"))[0].change_id;
+  await expectRowAtTop(graphFrame, workingCopyChangeId);
+}
+
+test("committing scrolls the graph to the top", async ({ graphFrame, testRepo, workbox }) => {
+  await expectSCMInputScrollsGraphToTop(graphFrame, testRepo, workbox, "new commit", true);
+});
+
+test.describe("commitAction = new", () => {
+  test.use({ customSettings: { "jjx.showChangedFiles": "include-lines", "jjx.commitAction": "new" } });
+
+  test("creating a new change scrolls the graph to the top", async ({ graphFrame, testRepo, workbox }) => {
+    await expectSCMInputScrollsGraphToTop(graphFrame, testRepo, workbox, "new change", false);
   });
 });
 
