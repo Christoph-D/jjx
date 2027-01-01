@@ -31,7 +31,7 @@ control system.
   ![compact graph dark theme](images/compact-view.png) ![compact graph light theme](images/compact-view-light.png)
 - High information density
 - Author name omitted if it's your own change
-- Elided commits
+- Elided commits, click to expand
 - Select a change to see its affected files and diffs
 - Select multiple changes with shift-click (contiguous range from the last clicked change) or ctrl-click (individual
   changes, cmd-click on macOS)
