@@ -1037,11 +1037,6 @@ export class JJGraphWebview implements vscode.WebviewViewProvider {
     await this.refresh();
   }
 
-  public async resetChangedFilesVisibility(): Promise<void> {
-    this.changedFilesVisible = false;
-    await this.updateChangedFilesContext();
-  }
-
   private getChangedFilesState(): { visible: boolean; includeLineCounts: boolean } {
     const mode = this.repository ? getShowChangedFilesMode(this.repository.repositoryRoot) : "filenames-only";
     const visible = this.changedFilesVisible;
