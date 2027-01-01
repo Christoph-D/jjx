@@ -8,6 +8,7 @@ import {
   offsetWidth,
   changeIdHorizontalOffset,
   scrollY,
+  scrollAnchors,
   showChangedFiles,
   selectedNodes,
   selectionAnchorId,
@@ -20,6 +21,7 @@ import { NodeCircles } from "./node-circle";
 import { ConnectionLines } from "./connection-lines";
 import { useKeyboardShortcuts } from "../hooks/use-keyboard-shortcuts";
 import { getUniqueId } from "../../../graph-protocol";
+import { restoreScrollAnchor } from "../scroll-anchor";
 
 export function Graph() {
   const firstChangeIdRef = useRef<HTMLDivElement>(null);
@@ -53,7 +55,7 @@ export function Graph() {
       if (firstChangeIdRef.current) {
         changeIdHorizontalOffset.value = firstChangeIdRef.current.offsetWidth;
       }
-      if (scrollY.value > 0) {
+      if (!restoreScrollAnchor(scrollAnchors.value) && scrollY.value > 0) {
         window.scrollTo(0, scrollY.value);
       }
     });
