@@ -20,6 +20,7 @@ interface ArrayField {
   expr: string;
   loopVar: string;
   contents: TemplateFields;
+  condition?: string;
 }
 
 interface StringArrayField {
@@ -27,6 +28,7 @@ interface StringArrayField {
   expr: string;
   loopVar: string;
   value: string;
+  condition?: string;
 }
 
 type TemplateField = PrimitiveField | DictField | ArrayField | StringArrayField;
@@ -66,10 +68,15 @@ function generateFieldEntry(name: string, field: TemplateField): string {
     }
     case "array": {
       const inner = generateFields(field.contents, field.loopVar);
-      return `"\\"${escapedName}\\": [" ++ ${field.expr}.map(|${field.loopVar}| "{" ++ ${inner} ++ "}").join(",") ++ "]"`;
+      const mapped = `${field.expr}.map(|${field.loopVar}| "{" ++ ${inner} ++ "}").join(",")`;
+      const value = field.condition ? `if(${field.condition}, ${mapped}, "")` : mapped;
+      return `"\\"${escapedName}\\": [" ++ ${value} ++ "]"`;
     }
-    case "string_array":
-      return `"\\"${escapedName}\\": [" ++ ${field.expr}.map(|${field.loopVar}| stringify(${field.value}).escape_json()).join(",") ++ "]"`;
+    case "string_array": {
+      const mapped = `${field.expr}.map(|${field.loopVar}| stringify(${field.value}).escape_json()).join(",")`;
+      const value = field.condition ? `if(${field.condition}, ${mapped}, "")` : mapped;
+      return `"\\"${escapedName}\\": [" ++ ${value} ++ "]"`;
+    }
   }
 }
 
@@ -413,18 +420,75 @@ const DIFF_STAT_FILES_FIELD: TemplateFields = {
   },
 };
 
+export interface BuildLogTemplateOptions {
+  includeFiles?: boolean;
+  includeLineCounts?: boolean;
+  /**
+   * When true (the default), only include file data for commits that can be visible in the
+   * elided commit graph. Immutable commits without refs are normally collapsed into an elided
+   * node, so their diffs are skipped until they are revealed.
+   */
+  elideImmutableCommits?: boolean;
+  /** Number of immutable parent commits visible below mutable commits (default 1). */
+  elidedVisibleImmutableParents?: number;
+  /**
+   * Unique change IDs (`change_id` or `change_id/offset`) whose file data must be included even
+   * when the commit would otherwise be hidden by the elision heuristic.
+   */
+  revealedChangeIds?: ReadonlySet<string>;
+}
+
+function buildFileVisibilityCondition(opts?: BuildLogTemplateOptions): string | undefined {
+  if (!(opts?.elideImmutableCommits ?? true)) {
+    return undefined;
+  }
+  const conditions = [
+    "!self.immutable()",
+    "self.current_working_copy()",
+    "self.working_copies().len() > 0",
+    "self.local_bookmarks().len() > 0",
+    "self.remote_bookmarks().len() > 0",
+    "self.local_tags().len() > 0",
+    "self.remote_tags().len() > 0",
+  ];
+  const immutableParentDepth = opts?.elidedVisibleImmutableParents ?? 1;
+  if (immutableParentDepth > 0) {
+    conditions.push(`self.contained_in("ancestors(mutable(), ${immutableParentDepth + 1})")`);
+  }
+  if (opts?.revealedChangeIds && opts.revealedChangeIds.size > 0) {
+    const revset = [...opts.revealedChangeIds]
+      .sort()
+      .map((id) => `present(${id})`)
+      .join(" | ");
+    conditions.push(`self.contained_in("${escapeTemplateString(revset)}")`);
+  }
+  return `(${conditions.join(" || ")})`;
+}
+
+function withCondition(fields: TemplateFields, condition: string): TemplateFields {
+  const result: TemplateFields = {};
+  for (const [name, field] of Object.entries(fields)) {
+    result[name] = field.type === "array" || field.type === "string_array" ? { ...field, condition } : field;
+  }
+  return result;
+}
+
 /**
  * Builds the `jj log` JSON template. When `includeFiles` is true, the template
  * additionally includes per-file change data (`diff_files`, `conflicted_files`),
  * mirroring `SHOW_ENTRY_FIELDS`. When `includeLineCounts` is also true, it includes
  * per-file line counts (`diff_stat_files`), which requires computing diff stats.
+ * By default file data is only computed for commits that the elided graph can show.
  */
-export function buildLogTemplate(opts?: { includeFiles?: boolean; includeLineCounts?: boolean }): string {
+export function buildLogTemplate(opts?: BuildLogTemplateOptions): string {
+  const condition = opts?.includeFiles ? buildFileVisibilityCondition(opts) : undefined;
+  const diffFiles = condition ? withCondition(DIFF_FILES_FIELD, condition) : DIFF_FILES_FIELD;
+  const diffStatFiles = condition ? withCondition(DIFF_STAT_FILES_FIELD, condition) : DIFF_STAT_FILES_FIELD;
   const fields: TemplateFields = opts?.includeFiles
     ? {
         ...LOG_ENTRY_FIELDS,
-        ...DIFF_FILES_FIELD,
-        ...(opts.includeLineCounts ? DIFF_STAT_FILES_FIELD : {}),
+        ...diffFiles,
+        ...(opts.includeLineCounts ? diffStatFiles : {}),
       }
     : LOG_ENTRY_FIELDS;
   return generateTemplate(fields);

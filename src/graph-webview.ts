@@ -236,7 +236,11 @@ export class JJGraphWebview implements vscode.WebviewViewProvider {
           }
           if (changed) {
             await this.updateElidingContext();
-            await this.refresh({ operationId: this.lastOperationId, ignoreWorkingCopy: true, reuseEntries: true });
+            await this.refresh({
+              operationId: this.lastOperationId,
+              ignoreWorkingCopy: true,
+              reuseEntries: !this.getChangedFilesState().visible,
+            });
           }
           break;
         }
@@ -1095,6 +1099,8 @@ export class JJGraphWebview implements vscode.WebviewViewProvider {
       const changedFilesState = this.getChangedFilesState();
       const showChangedFiles = changedFilesState.visible;
       const includeLineCounts = changedFilesState.includeLineCounts;
+      const elideImmutableCommits = this.getEffectiveEliding();
+      const elidedVisibleImmutableParents = getElidedVisibleImmutableParents(this.repository.repositoryRoot);
       await this.updateChangedFilesContext(changedFilesState);
       const cached = options.reuseEntries ? this.loadedLogEntries : undefined;
       let rawEntries: LogEntry[] | undefined;
@@ -1113,6 +1119,9 @@ export class JJGraphWebview implements vscode.WebviewViewProvider {
           includeFiles: showChangedFiles,
           includeLineCounts,
           operationId,
+          elideImmutableCommits,
+          elidedVisibleImmutableParents,
+          revealedChangeIds: this.expandedHiddenIds,
         });
         logger.info(`jj log took ${(performance.now() - logStart).toFixed(1)}ms`);
         this.loadedLogEntries = {
@@ -1124,8 +1133,6 @@ export class JJGraphWebview implements vscode.WebviewViewProvider {
           entries: rawEntries,
         };
       }
-      const elideImmutableCommits = this.getEffectiveEliding();
-      const elidedVisibleImmutableParents = getElidedVisibleImmutableParents(this.repository.repositoryRoot);
       const baseClassification = classifyEdges(rawEntries, {
         elideImmutableCommits,
         elidedVisibleImmutableParents,

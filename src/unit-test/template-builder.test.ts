@@ -213,6 +213,58 @@ describe("TemplateBuilder Test Suite", () => {
     assert.ok(!buildDetailsTemplate().includes("diff_stat_files"));
   });
 
+  it("buildLogTemplate({ includeFiles: true }) skips file data for elided immutable commits heuristically", () => {
+    const template = buildLogTemplate({ includeFiles: true, includeLineCounts: true });
+    assert.ok(template.includes("!self.immutable()"), "mutable commits always include file data");
+    assert.ok(template.includes("self.current_working_copy()"), "working-copy commits include file data");
+    assert.ok(template.includes("self.local_bookmarks().len() > 0"), "bookmarked commits include file data");
+    assert.ok(template.includes("self.remote_bookmarks().len() > 0"), "remote-bookmarked commits include file data");
+    assert.ok(template.includes("self.local_tags().len() > 0"), "tagged commits include file data");
+    assert.ok(template.includes("self.remote_tags().len() > 0"), "remote-tagged commits include file data");
+    assert.ok(
+      template.includes('self.contained_in("ancestors(mutable(), 2)")'),
+      "the default one visible immutable parent is included",
+    );
+    assert.ok(
+      template.includes(
+        "if((!self.immutable() || self.current_working_copy() || self.working_copies().len() > 0 || " +
+          "self.local_bookmarks().len() > 0 || self.remote_bookmarks().len() > 0 || " +
+          "self.local_tags().len() > 0 || self.remote_tags().len() > 0 || " +
+          'self.contained_in("ancestors(mutable(), 2)")), self.diff().files().map(',
+      ),
+      "diff_files is conditionally evaluated",
+    );
+    assert.ok(
+      template.includes("self.diff().stat().files().map(") && template.includes("self.conflicted_files().map("),
+      "line counts and conflicted files are also gated",
+    );
+    assert.strictEqual(
+      template.match(/if\(\(!self\.immutable\(\)/g)?.length,
+      3,
+      "the condition gates diff_files, conflicted_files, and diff_stat_files",
+    );
+  });
+
+  it("buildLogTemplate() can disable the elision heuristic and configure visible immutable parents", () => {
+    const allFiles = buildLogTemplate({ includeFiles: true, elideImmutableCommits: false });
+    assert.ok(!allFiles.includes("!self.immutable()"));
+    assert.ok(!allFiles.includes("self.contained_in("));
+
+    const twoParents = buildLogTemplate({ includeFiles: true, elidedVisibleImmutableParents: 2 });
+    assert.ok(twoParents.includes('self.contained_in("ancestors(mutable(), 3)")'));
+
+    const zeroParents = buildLogTemplate({ includeFiles: true, elidedVisibleImmutableParents: 0 });
+    assert.ok(!zeroParents.includes("ancestors(mutable(),"));
+  });
+
+  it("buildLogTemplate() includes revealed change IDs in the file-data condition", () => {
+    const template = buildLogTemplate({
+      includeFiles: true,
+      revealedChangeIds: new Set(["abc123", "def456"]),
+    });
+    assert.ok(template.includes('self.contained_in("present(abc123) | present(def456)")'));
+  });
+
   it("every template listing diff files flags git submodules via file_type() on both sides", () => {
     const isSubmoduleFragment =
       '\\"is_submodule\\": " ++ ' +

@@ -205,6 +205,20 @@ test.describe("with showChangedFiles lines included", () => {
       await expect(plainFile.locator("span").first()).toHaveText("A");
     });
   });
+
+  test("expanding elided commits loads their changed files", async ({ graphFrame, testRepo, scmView }) => {
+    await testRepo.commitFile("a.txt", "content a", "commit A");
+    await testRepo.commitFile("b.txt", "content b", "commit B");
+    await testRepo.createTag("test-tag", "@-");
+
+    await graphPaneHeader(scmView).getByRole("button", { name: "Show Changed Files" }).click();
+    const squiggle = graphFrame.locator('#nodes > div[data-change-id^="~"]');
+    await expect(squiggle).toBeVisible();
+    await squiggle.click();
+
+    const aRow = graphFrame.locator("#nodes > div").filter({ hasText: "commit A" });
+    await expect(aRow.locator('[data-role="changed-file"][data-path="a.txt"]')).toBeVisible();
+  });
 });
 
 test.describe("with legacy boolean showChangedFiles true", () => {

@@ -148,6 +148,12 @@ export interface GetUntrackedFilesOptions extends ReadOptions {
 export interface LogOptions extends ReadOptions {
   includeFiles?: boolean;
   includeLineCounts?: boolean;
+  /** Skip file data for commits the elided graph hides (default true). */
+  elideImmutableCommits?: boolean;
+  /** Number of immutable parent commits the graph keeps visible (default 1). */
+  elidedVisibleImmutableParents?: number;
+  /** Change IDs whose file data must be included even when the graph would elide them. */
+  revealedChangeIds?: ReadonlySet<string>;
 }
 
 export interface LogPathsOptions extends ReadOptions {
@@ -1066,7 +1072,13 @@ export class JJRepository {
 
   async log(rev: string, limit: number = 100, options: LogOptions = {}): Promise<LogEntry[]> {
     const template = options.includeFiles
-      ? buildLogTemplate({ includeFiles: true, includeLineCounts: options.includeLineCounts })
+      ? buildLogTemplate({
+          includeFiles: true,
+          includeLineCounts: options.includeLineCounts,
+          elideImmutableCommits: options.elideImmutableCommits,
+          elidedVisibleImmutableParents: options.elidedVisibleImmutableParents,
+          revealedChangeIds: options.revealedChangeIds,
+        })
       : LOG_TEMPLATE;
     const output = (
       await this.jjCommandRead(["log", "-r", rev, "-n", limit.toString(), "-T", template], options)
