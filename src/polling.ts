@@ -96,24 +96,21 @@ export function initInfrastructure(state: ExtensionState) {
   );
 
   context.subscriptions.push(
-    state.workspaceSCM.onDidRepoUpdate(
-      ({ repoSCM, operationId, forceRefresh, preserveGraphScroll, scrollGraphToWorkingCopy }) => {
-        const opLogRepo = operationLogManager.operationLogTreeDataProvider.getSelectedRepo();
-        if (opLogRepo && opLogRepo.repositoryRoot === repoSCM.repositoryRoot) {
-          void operationLogManager.refresh({ operationId });
-        }
-        if (graphWebview.repository && graphWebview.repository.repositoryRoot === repoSCM.repositoryRoot) {
-          void graphWebview
-            .refresh({
-              operationId,
-              showProgress: forceRefresh === "force",
-              preserveScroll: preserveGraphScroll,
-              scrollToWorkingCopy: scrollGraphToWorkingCopy,
-            })
-            .then(() => detailsWebview.refresh());
-        }
-      },
-    ),
+    state.workspaceSCM.onDidRepoUpdate(({ repoSCM, operationId, forceRefresh, scrollMode }) => {
+      const opLogRepo = operationLogManager.operationLogTreeDataProvider.getSelectedRepo();
+      if (opLogRepo && opLogRepo.repositoryRoot === repoSCM.repositoryRoot) {
+        void operationLogManager.refresh({ operationId });
+      }
+      if (graphWebview.repository && graphWebview.repository.repositoryRoot === repoSCM.repositoryRoot) {
+        void graphWebview
+          .refresh({
+            operationId,
+            showProgress: forceRefresh === "force",
+            scrollMode,
+          })
+          .then(() => detailsWebview.refresh());
+      }
+    }),
   );
 
   state.initialize(graphWebview, detailsWebview, operationLogManager);

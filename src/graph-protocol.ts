@@ -2,6 +2,8 @@ import type { ChangeId, FileStatusType, FullChangeId } from "./types";
 
 export type { FullChangeId };
 
+export type GraphScrollMode = "preserve" | "top" | "workingCopy";
+
 export interface LogEntryLocalRef {
   name: string;
   synced: boolean;
@@ -192,8 +194,7 @@ export type ExtensionToWebviewMessage =
       graphStyle: string;
       maxPrefixLength: number;
       offsetWidth: number;
-      preserveScroll: boolean;
-      scrollToWorkingCopy: boolean;
+      scrollMode: GraphScrollMode;
       showTooltips: boolean;
       showChangedFiles: boolean;
       supportsTagTracking: boolean;

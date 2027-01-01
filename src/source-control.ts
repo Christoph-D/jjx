@@ -37,6 +37,7 @@ import type {
   WorkspacePath,
 } from "./types";
 import { TIMEOUTS, MINIMUM_JJ_VERSION, type JJVersion } from "./constants";
+import type { GraphScrollMode } from "./graph-protocol";
 
 const checkedJjVersions = new Map<string, JJVersion | undefined>();
 
@@ -105,15 +106,13 @@ export class WorkspaceSourceControlManager {
     repoSCM: RepositorySourceControlManager;
     operationId?: string;
     forceRefresh: ForceRefresh;
-    preserveGraphScroll?: boolean;
-    scrollGraphToWorkingCopy?: boolean;
+    scrollMode?: GraphScrollMode;
   }>();
   readonly onDidRepoUpdate: vscode.Event<{
     repoSCM: RepositorySourceControlManager;
     operationId?: string;
     forceRefresh: ForceRefresh;
-    preserveGraphScroll?: boolean;
-    scrollGraphToWorkingCopy?: boolean;
+    scrollMode?: GraphScrollMode;
   }> = this._onDidRepoUpdate.event;
 
   constructor(private decorationProvider: JJDecorationProvider) {
@@ -295,8 +294,7 @@ export class WorkspaceSourceControlManager {
             repoSCM,
             operationId: e?.operationId,
             forceRefresh: e.forceRefresh,
-            preserveGraphScroll: e.preserveGraphScroll,
-            scrollGraphToWorkingCopy: e.scrollGraphToWorkingCopy,
+            scrollMode: e.scrollMode,
           });
         },
         undefined,
@@ -495,23 +493,19 @@ class RepositorySourceControlManager {
   // True when a "force" refresh was requested while another refresh was already in flight. The
   // next refresh honors it so the force intent is not dropped by coalescing.
   forceRefreshPending = false;
-  // True when a refresh requested while another was in flight should scroll the graph to the top.
-  preserveGraphScrollPending: boolean | undefined;
-  // True when a refresh requested while another was in flight should scroll the graph to the working copy.
-  scrollGraphToWorkingCopyPending: boolean | undefined;
+  // Scroll mode requested while another refresh was in flight.
+  scrollModePending: GraphScrollMode | undefined;
   private cancellationTokenSource = new vscode.CancellationTokenSource();
 
   private _onDidUpdate = new vscode.EventEmitter<{
     operationId?: string;
     forceRefresh: ForceRefresh;
-    preserveGraphScroll?: boolean;
-    scrollGraphToWorkingCopy?: boolean;
+    scrollMode?: GraphScrollMode;
   }>();
   readonly onDidUpdate: vscode.Event<{
     operationId?: string;
     forceRefresh: ForceRefresh;
-    preserveGraphScroll?: boolean;
-    scrollGraphToWorkingCopy?: boolean;
+    scrollMode?: GraphScrollMode;
   }> = this._onDidUpdate.event;
 
   operationId: string | undefined;
@@ -648,7 +642,7 @@ class RepositorySourceControlManager {
   async checkForUpdates(
     token: vscode.CancellationToken | undefined,
     forceRefresh: ForceRefresh,
-    options?: { preserveGraphScroll?: boolean; scrollGraphToWorkingCopy?: boolean },
+    options?: { scrollMode?: GraphScrollMode },
   ) {
     const effectiveToken = token ?? this.cancellationTokenSource.token;
     if (forceRefresh === "force") {
@@ -656,11 +650,8 @@ class RepositorySourceControlManager {
       // in-flight refresh below.
       this.forceRefreshPending = true;
     }
-    if (options?.preserveGraphScroll === false) {
-      this.preserveGraphScrollPending = false;
-    }
-    if (options?.scrollGraphToWorkingCopy) {
-      this.scrollGraphToWorkingCopyPending = true;
+    if (options?.scrollMode) {
+      this.scrollModePending = options.scrollMode;
     }
 
     // Loop instead of just awaiting an in-flight refresh so that a "force" request is never lost
@@ -675,27 +666,15 @@ class RepositorySourceControlManager {
         continue;
       }
       const pendingForce = this.forceRefreshPending;
-      const pendingPreserveGraphScroll = this.preserveGraphScrollPending;
-      const pendingScrollGraphToWorkingCopy = this.scrollGraphToWorkingCopyPending;
+      const pendingScrollMode = this.scrollModePending;
       // An if-changed caller that already joined a refresh is done unless a force is pending.
-      if (
-        !pendingForce &&
-        pendingPreserveGraphScroll === undefined &&
-        pendingScrollGraphToWorkingCopy === undefined &&
-        observedRefresh
-      ) {
+      if (!pendingForce && pendingScrollMode === undefined && observedRefresh) {
         return;
       }
       this.forceRefreshPending = false;
-      this.preserveGraphScrollPending = undefined;
-      this.scrollGraphToWorkingCopyPending = undefined;
+      this.scrollModePending = undefined;
       const refreshForce: ForceRefresh = pendingForce ? "force" : "if-changed";
-      this.checkForUpdatesPromise = this.checkForUpdatesWithDeadline(
-        effectiveToken,
-        refreshForce,
-        pendingPreserveGraphScroll,
-        pendingScrollGraphToWorkingCopy,
-      );
+      this.checkForUpdatesPromise = this.checkForUpdatesWithDeadline(effectiveToken, refreshForce, pendingScrollMode);
       try {
         await this.checkForUpdatesPromise;
       } finally {
@@ -714,8 +693,7 @@ class RepositorySourceControlManager {
   private async checkForUpdatesWithDeadline(
     token: vscode.CancellationToken,
     forceRefresh: ForceRefresh,
-    preserveGraphScroll?: boolean,
-    scrollGraphToWorkingCopy?: boolean,
+    scrollMode?: GraphScrollMode,
   ): Promise<void> {
     const deadlineCancellation = new vscode.CancellationTokenSource();
     const parentCancellation = token.onCancellationRequested(() => deadlineCancellation.cancel());
@@ -727,12 +705,7 @@ class RepositorySourceControlManager {
       deadlineCancellation.cancel();
     }, TIMEOUTS.REFRESH_DEADLINE);
     try {
-      await this.checkForUpdatesUnsafe(
-        deadlineCancellation.token,
-        forceRefresh,
-        preserveGraphScroll,
-        scrollGraphToWorkingCopy,
-      );
+      await this.checkForUpdatesUnsafe(deadlineCancellation.token, forceRefresh, scrollMode);
     } catch (e) {
       if (!(e instanceof CancelledError)) {
         throw e;
@@ -750,8 +723,7 @@ class RepositorySourceControlManager {
   async checkForUpdatesUnsafe(
     token: vscode.CancellationToken,
     forceRefresh: ForceRefresh,
-    preserveGraphScroll?: boolean,
-    scrollGraphToWorkingCopy?: boolean,
+    scrollMode?: GraphScrollMode,
   ) {
     // Only an explicit refresh snapshots the working copy; automatic refreshes (polling, file
     // watcher) do so only if jjx.autoSnapshot is enabled. Without a snapshot, jj never
@@ -774,11 +746,11 @@ class RepositorySourceControlManager {
           return;
         }
         if (didAutoUpdate) {
-          await this.checkForUpdatesUnsafe(token, forceRefresh, preserveGraphScroll, scrollGraphToWorkingCopy);
+          await this.checkForUpdatesUnsafe(token, forceRefresh, scrollMode);
           return;
         }
         // Need to update the graph view to show the stale state.
-        this._onDidUpdate.fire({ forceRefresh, preserveGraphScroll, scrollGraphToWorkingCopy });
+        this._onDidUpdate.fire({ forceRefresh, scrollMode });
       }
       throw error;
     }
@@ -807,8 +779,7 @@ class RepositorySourceControlManager {
       this._onDidUpdate.fire({
         operationId: latestOperationId,
         forceRefresh,
-        preserveGraphScroll,
-        scrollGraphToWorkingCopy,
+        scrollMode,
       });
     }
   }

@@ -22,6 +22,7 @@ import { assignLanes } from "./lane-assigner";
 import {
   getUniqueId,
   type ChangeNode,
+  type GraphScrollMode,
   type RegularChangeNode,
   type WebviewToExtensionMessage,
   type ExtensionToWebviewMessage,
@@ -69,10 +70,8 @@ export interface RefreshOptions {
   /** Show a loading indicator in the graph view while `jj log` runs. Defaults to `true`;
    * background polling and watching pass `false` to avoid flickering. */
   showProgress?: boolean;
-  /** Keep the current scroll position across the update. Defaults to `true`; pass `false` to scroll to the top. */
-  preserveScroll?: boolean;
-  /** Scroll the working copy row to the top of the graph across the update. Defaults to `false`. */
-  scrollToWorkingCopy?: boolean;
+  /** How to scroll the graph across the update. Defaults to `"preserve"`. */
+  scrollMode?: GraphScrollMode;
 }
 
 interface LoadedLogEntries {
@@ -174,13 +173,13 @@ export class JJGraphWebview implements vscode.WebviewViewProvider {
             const changeDoubleClickAction = config.get<string>("changeDoubleClickAction") || "edit";
             if (changeDoubleClickAction === "new") {
               await repo.new(undefined, [message.changeId]);
-              await this.refresh({ preserveScroll: false });
+              await this.refresh({ scrollMode: "top" });
             } else {
               if (message.changeId === rootChangeId) {
                 return;
               }
               await repo.editRetryImmutable(message.changeId);
-              await this.refresh({ preserveScroll: false, scrollToWorkingCopy: true });
+              await this.refresh({ scrollMode: "workingCopy" });
             }
           } catch (error: unknown) {
             showErrorMessage("Failed to switch to change", error);
@@ -196,14 +195,14 @@ export class JJGraphWebview implements vscode.WebviewViewProvider {
               return;
             }
             await repo.editRetryImmutable(message.changeId);
-            await this.refresh({ preserveScroll: false, scrollToWorkingCopy: true });
+            await this.refresh({ scrollMode: "workingCopy" });
           } catch (error: unknown) {
             showErrorMessage("Failed to switch to change", error);
           }
           break;
         case "newChildChange":
           await this.withRefresh("create new child change", () => repo.new(undefined, message.changeIds), undefined, {
-            preserveScroll: false,
+            scrollMode: "top",
           });
           break;
         case "selectChange": {
@@ -1268,8 +1267,7 @@ export class JJGraphWebview implements vscode.WebviewViewProvider {
         graphStyle,
         maxPrefixLength,
         offsetWidth,
-        preserveScroll: options.preserveScroll ?? true,
-        scrollToWorkingCopy: options.scrollToWorkingCopy ?? false,
+        scrollMode: options.scrollMode ?? "preserve",
         showTooltips: config.get<boolean>("showTooltips") ?? true,
         showChangedFiles,
         supportsTagTracking,
@@ -1287,8 +1285,7 @@ export class JJGraphWebview implements vscode.WebviewViewProvider {
         if (didAutoUpdate) {
           await this.refresh({
             showProgress: options.showProgress,
-            preserveScroll: options.preserveScroll,
-            scrollToWorkingCopy: options.scrollToWorkingCopy,
+            scrollMode: options.scrollMode,
           });
           return;
         }

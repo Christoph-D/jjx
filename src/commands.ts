@@ -408,7 +408,7 @@ async function createChange(
     }
   }
   sourceControl.inputBox.value = "";
-  await repoSCM?.checkForUpdates(undefined, "force", { preserveGraphScroll: false });
+  await repoSCM?.checkForUpdates(undefined, "force", { scrollMode: "top" });
 }
 
 /**
@@ -970,10 +970,7 @@ export function registerInitCommands(state: ExtensionState): void {
       const repository = getRequiredRepoFromGroup(state, resourceGroup);
       const scm = state.workspaceSCM.getRepositorySourceControlManagerFromResourceGroup(resourceGroup);
       await repository.editRetryImmutable(resourceGroup.id as FullChangeId | "@");
-      await scm?.checkForUpdates(undefined, "force", {
-        preserveGraphScroll: false,
-        scrollGraphToWorkingCopy: true,
-      });
+      await scm?.checkForUpdates(undefined, "force", { scrollMode: "workingCopy" });
     },
     { errorPrefix: "Failed to switch to change" },
   );
@@ -1060,7 +1057,7 @@ export function registerInitCommands(state: ExtensionState): void {
       await repository.new(undefined, selectedNodes);
       await state.workspaceSCM
         .getByRoot(repository.repositoryRoot)
-        ?.checkForUpdates(undefined, "force", { preserveGraphScroll: false });
+        ?.checkForUpdates(undefined, "force", { scrollMode: "top" });
     },
     { errorPrefix: "Failed to create change" },
   );

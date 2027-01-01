@@ -1,13 +1,18 @@
+import type { GraphScrollMode } from "../../graph-protocol";
+
 export interface ScrollAnchor {
   changeId: string;
   top: number;
 }
 
+export type ScrollRestore =
+  { mode: "preserve"; y: number; anchors: ScrollAnchor[] } | { mode: "top" } | { mode: "workingCopy" };
+
 function isElidedRow(row: HTMLElement): boolean {
   return row.dataset.changeId?.startsWith("~") ?? false;
 }
 
-export function captureScrollAnchors(): ScrollAnchor[] {
+function captureScrollAnchors(): ScrollAnchor[] {
   const rows = Array.from(document.querySelectorAll<HTMLElement>("#nodes > [data-change-id]"));
   if (rows.length === 0) {
     return [];
@@ -40,7 +45,7 @@ export function captureScrollAnchors(): ScrollAnchor[] {
   return anchors;
 }
 
-export function restoreScrollAnchor(anchors: readonly ScrollAnchor[]): boolean {
+function restoreScrollAnchor(anchors: readonly ScrollAnchor[]): boolean {
   const rows = Array.from(document.querySelectorAll<HTMLElement>("#nodes > [data-change-id]"));
   for (const anchor of anchors) {
     const row = rows.find((candidate) => candidate.dataset.changeId === anchor.changeId);
@@ -56,7 +61,7 @@ export function restoreScrollAnchor(anchors: readonly ScrollAnchor[]): boolean {
   return false;
 }
 
-export function scrollWorkingCopyToTop(): boolean {
+function scrollWorkingCopyToTop(): boolean {
   const row = document.querySelector<HTMLElement>("#nodes > [data-working-copy]");
   if (!row) {
     return false;
@@ -69,4 +74,21 @@ export function scrollWorkingCopyToTop(): boolean {
     window.scrollBy(0, rect.top);
   }
   return true;
+}
+
+export function captureScrollRestore(mode: GraphScrollMode): ScrollRestore {
+  if (mode === "preserve") {
+    return { mode, y: window.scrollY, anchors: captureScrollAnchors() };
+  }
+  return { mode };
+}
+
+export function restoreScroll(restore: ScrollRestore): void {
+  if (restore.mode === "workingCopy" && scrollWorkingCopyToTop()) {
+    return;
+  }
+  if (restore.mode === "preserve" && restoreScrollAnchor(restore.anchors)) {
+    return;
+  }
+  window.scrollTo(0, restore.mode === "preserve" ? restore.y : 0);
 }

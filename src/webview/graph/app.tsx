@@ -7,9 +7,7 @@ import {
   changeDoubleClickAction,
   maxPrefixLength,
   offsetWidth,
-  scrollY,
-  scrollAnchors,
-  scrollToWorkingCopy,
+  scrollRestore,
   isStale,
   isJJNotFound,
   isNoRepoFound,
@@ -45,13 +43,13 @@ import { NoRepoFoundState } from "./components/no-repo-found-state";
 import { ErrorState } from "./components/error-state";
 import { ErrorBoundary } from "./components/error-boundary";
 import type { PendingGraphUpdate } from "./signals";
-import { captureScrollAnchors } from "./scroll-anchor";
+import { captureScrollRestore } from "./scroll-anchor";
 import { RegularChangeNode, type ExtensionToWebviewMessage } from "../../graph-protocol";
 
 export function App() {
   useEffect(() => {
     const applyGraphUpdate = (message: PendingGraphUpdate) => {
-      const anchorsToRestore = message.preserveScroll && !message.scrollToWorkingCopy ? captureScrollAnchors() : [];
+      const nextScrollRestore = captureScrollRestore(message.scrollMode);
       isStale.value = false;
       isJJNotFound.value = false;
       isNoRepoFound.value = false;
@@ -82,9 +80,7 @@ export function App() {
       currentWorkspace.value = message.currentWorkspace ?? null;
       maxPrefixLength.value = message.maxPrefixLength;
       offsetWidth.value = message.offsetWidth;
-      scrollAnchors.value = anchorsToRestore;
-      scrollY.value = message.preserveScroll ? window.scrollY : 0;
-      scrollToWorkingCopy.value = message.scrollToWorkingCopy;
+      scrollRestore.value = nextScrollRestore;
     };
 
     const dispose = effect(() => {
