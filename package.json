@@ -961,20 +961,6 @@
           "description": "Action to perform when pressing Ctrl+Enter in the source control input box",
           "scope": "resource"
         },
-        "jjx.graphStyle": {
-          "type": "string",
-          "default": "compact",
-          "enum": [
-            "full",
-            "compact"
-          ],
-          "enumDescriptions": [
-            "Show full commit details: description, change ID, commit ID, author, and timestamp",
-            "Show compact single line: change ID - first line of description - author email"
-          ],
-          "description": "Display style for commits in the graph view",
-          "scope": "resource"
-        },
         "jjx.pollIntervalSeconds": {
           "type": "number",
           "default": 30,

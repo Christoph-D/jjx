@@ -3,7 +3,6 @@ import { effect } from "@preact/signals";
 import {
   currentChanges,
   currentGraph,
-  graphStyle,
   changeDoubleClickAction,
   maxPrefixLength,
   offsetWidth,
@@ -73,7 +72,6 @@ export function App() {
       currentChanges.value = message.changes;
       currentGraph.value = message.laneInfo;
       changeDoubleClickAction.value = message.changeDoubleClickAction;
-      graphStyle.value = message.graphStyle;
       showTooltips.value = message.showTooltips;
       showChangedFiles.value = message.showChangedFiles;
       supportsTagTracking.value = message.supportsTagTracking;

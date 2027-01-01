@@ -1100,7 +1100,6 @@ export class JJGraphWebview implements vscode.WebviewViewProvider {
       this.lastOperationId = operationId;
       this.repository.resetAutoUpdateStaleAttempted();
       const config = vscode.workspace.getConfiguration("jjx");
-      const graphStyle = config.get<string>("graphStyle") || "full";
 
       const configuredLogLimit = config.get<number>("logLimit") ?? DEFAULT_LOG_LIMIT;
       const logLimit = configuredLogLimit + this.logLimitExpansionCount * TEMPORARY_LOG_LIMIT_INCREASE;
@@ -1174,7 +1173,6 @@ export class JJGraphWebview implements vscode.WebviewViewProvider {
       );
       const { changes, maxPrefixLength, offsetWidth } = parseJJLogJson(
         entriesWithSynthetics,
-        graphStyle,
         this.repository.repositoryRoot,
       );
       this.currentChanges = changes;
@@ -1259,7 +1257,6 @@ export class JJGraphWebview implements vscode.WebviewViewProvider {
         changes: changes,
         laneInfo,
         changeDoubleClickAction,
-        graphStyle,
         maxPrefixLength,
         offsetWidth,
         scrollMode: options.scrollMode ?? "preserve",
@@ -1344,7 +1341,6 @@ function description(entry: LogEntry) {
 
 function parseJJLogJson(
   entries: LogEntry[],
-  style: string = "full",
   repositoryRoot?: RealPath,
 ): { changes: ChangeNode[]; maxPrefixLength: number; offsetWidth: number } {
   const nonSyntheticEntries = entries.filter((e) => !getUniqueEntryId(e).startsWith("~"));
@@ -1391,9 +1387,6 @@ function parseJJLogJson(
 
     const changeIdShortest = entry.change_id_shortest;
     const { changeIdSuffix } = changeIdAffixes(entry.change_id, changeIdShortest, maxPrefixLength);
-    const email = entry.author.email;
-    const timestamp = entry.author.timestamp;
-    const commitId = entry.commit_id_short;
 
     const showOffset = shouldShowOffset(entry);
     const changeOffset = showOffset ? entry.change_offset : null;
@@ -1407,16 +1400,6 @@ function parseJJLogJson(
     } else {
       branchType = "○";
     }
-
-    let formattedLine: string;
-
-    const desc = description(entry);
-    if (style === "compact") {
-      formattedLine = desc;
-    } else {
-      formattedLine = `${desc} • ${commitId}`;
-    }
-    const formattedDescription = entry.mine || entry.root ? timestamp : `${email} ${timestamp}`;
 
     const uniqueParentIds = entry.parents.map((p: ParentRef) => fullChangeId(p.change_id, p.change_offset));
 
@@ -1442,10 +1425,8 @@ function parseJJLogJson(
         changeIdSuffix: changeIdSuffix,
         changeOffset: changeOffset,
       },
-      label: formattedLine,
+      label: description(entry),
       commitId: entry.commit_id,
-      description: formattedDescription,
-      tooltip: entry.change_id,
       currentWorkingCopy: entry.current_working_copy,
       localBookmarks: entry.local_bookmarks.sort((a, b) => a.name.localeCompare(b.name)),
       remoteBookmarks: entry.remote_bookmarks.sort((a, b) => a.name.localeCompare(b.name)),

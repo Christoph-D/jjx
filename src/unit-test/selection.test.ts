@@ -24,8 +24,6 @@ function regular(id: string): RegularChangeNode {
     },
     commitId: id,
     label: id,
-    description: id,
-    tooltip: id,
     currentWorkingCopy: false,
     localBookmarks: [],
     remoteBookmarks: [],

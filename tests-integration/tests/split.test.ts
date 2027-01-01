@@ -17,7 +17,7 @@ import type { TestRepo } from "../test-repo";
  */
 async function openSplitView(workbox: Page, graphFrame: Frame, node: Locator): Promise<Frame> {
   // Right-click the change-id area: the row's center can land on a bookmark/tag pill
-  // (compact style, narrow sidebar), which opens the pill's own menu instead.
+  // (narrow sidebar), which opens the pill's own menu instead.
   await clickGraphMenuItem(graphFrame, node.locator("[data-role='change-id']"), "split");
 
   return findSplitFrame(workbox);

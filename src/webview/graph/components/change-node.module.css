@@ -1,7 +1,6 @@
 .changeNode {
   position: relative;
   z-index: 0;
-  padding: 4px 0;
   cursor: pointer;
   display: flex;
   justify-content: space-between;
@@ -24,7 +23,6 @@
 
 .changeIdLeft {
   position: absolute;
-  align-self: flex-start;
   width: calc(var(--change-id-ch-width, 4ch) + var(--change-id-offset-width, 0ch));
   font-family: var(--vscode-editor-font-family, monospace);
 }
@@ -32,8 +30,10 @@
 .textContent {
   display: flex;
   flex-direction: column;
-  height: 28px;
-  justify-content: flex-start;
+  height: 20px;
+  flex: 1;
+  min-width: 0;
+  justify-content: center;
   overflow: hidden;
   margin-left: calc(
     var(--change-id-ch-width, 4ch) + var(--change-id-offset-width, 0ch) + var(--change-id-right-padding) +
@@ -45,12 +45,6 @@
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-}
-
-.description {
-  line-height: 1.2;
-  font-size: 0.9em;
-  opacity: 0.8;
 }
 
 .authorSubdued {
@@ -79,8 +73,7 @@
   color: var(--vscode-errorForeground, #f48771);
 }
 
-.changeNode.workingCopy .textContent > div:first-child,
-.changeNode.workingCopy .textContent .description {
+.changeNode.workingCopy .textContent > div:first-child {
   font-weight: bold;
 }
 
@@ -88,49 +81,18 @@
   cursor: pointer;
 }
 
-.changeNode.elidedNode .textContent {
-  height: 20px;
-}
-
-.changeNode.compactMode {
-  padding: 0;
-}
-
-.changeNode.compactMode .textContent {
-  height: 20px;
-  flex: 1;
-  min-width: 0;
-}
-
-.changeNode.compactMode .description {
-  display: none;
-}
-
-.changeNode.compactMode:not(.showingFilesMode) .changeIdLeft {
-  align-self: center;
-}
-
-.changeNode.compactMode:not(.showingFilesMode) .textContent {
-  justify-content: center;
-}
-
 .changeNode.showingFilesMode:not(.elidedNode) .textContent {
-  height: auto;
-  min-height: 28px;
-  overflow: visible;
-}
-
-.changeNode.compactMode.showingFilesMode:not(.elidedNode) .textContent {
   height: auto;
   min-height: 20px;
   overflow: visible;
 }
 
-.changeNode.compactMode.showingFilesMode .textContent > div:first-child {
+.changeNode.showingFilesMode .textContent > div:first-child {
   margin-top: 1px;
 }
 
-.changeNode.compactMode.showingFilesMode .changeIdLeft {
+.changeNode.showingFilesMode .changeIdLeft {
+  align-self: flex-start;
   margin-top: 2px;
 }
 

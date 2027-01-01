@@ -16,7 +16,6 @@ import {
   isDragging,
   justFinishedDrag,
   dropTargetId,
-  graphStyle,
   postMessage,
   showTooltips,
   showChangedFiles,
@@ -69,11 +68,10 @@ interface Props {
   index: number;
   nodeData: LaneNode | null;
   changeIdRef?: RefObject<HTMLDivElement | null>;
-  compact: boolean;
   showingFiles: boolean;
 }
 
-export function ChangeNodeRow({ change, index, nodeData, changeIdRef, compact, showingFiles }: Props) {
+export function ChangeNodeRow({ change, index, nodeData, changeIdRef, showingFiles }: Props) {
   const dragProps = useDragDrop(change);
   const { startHoverTimers, clearHoverTimers, clearHideTimer, scheduleHideTooltip } = createTooltipTimers();
   const isElided = change.branchType === "~";
@@ -189,15 +187,13 @@ export function ChangeNodeRow({ change, index, nodeData, changeIdRef, compact, s
     scheduleHideTooltip();
   };
 
-  const modeClasses = cx(compact && styles.compactMode, showingFiles && styles.showingFilesMode);
-
   return (
     <ChangeNodeClass
       changeId={changeUniqueId}
       currentWorkingCopy={change.branchType !== "~" && change.currentWorkingCopy}
       isElided={isElided}
       selected={isSelected}
-      modeClasses={modeClasses}
+      showingFiles={showingFiles}
       data-change-id={changeUniqueId}
       onClick={handleClick}
       onDblClick={handleDoubleClick}
@@ -235,7 +231,7 @@ function ChangeNodeClass({
   currentWorkingCopy,
   isElided,
   selected,
-  modeClasses,
+  showingFiles,
   children,
   ...rest
 }: {
@@ -243,7 +239,7 @@ function ChangeNodeClass({
   currentWorkingCopy: boolean;
   isElided: boolean;
   selected: ReadonlySignal<boolean>;
-  modeClasses: string;
+  showingFiles: boolean;
   children?: preact.ComponentChildren;
 } & HTMLAttributes<HTMLDivElement>) {
   return (
@@ -254,7 +250,7 @@ function ChangeNodeClass({
         isElided && styles.elidedNode,
         selected.value && styles.selected,
         dropTargetId.value === changeId && styles.dropTarget,
-        modeClasses,
+        showingFiles && styles.showingFilesMode,
       )}
       data-selected={selected.value ? "" : undefined}
       data-working-copy={currentWorkingCopy ? "true" : undefined}
@@ -266,7 +262,6 @@ function ChangeNodeClass({
 }
 
 const ElidedTextContent = memo(function ElidedTextContent({ graphW }: { graphW: number }) {
-  const style = graphStyle.value;
   return (
     <div
       class={styles.textContent}
@@ -277,7 +272,6 @@ const ElidedTextContent = memo(function ElidedTextContent({ graphW }: { graphW: 
       }}
     >
       <div></div>
-      {style !== "compact" && <div class={styles.description}></div>}
     </div>
   );
 });
@@ -291,7 +285,6 @@ const MemoizedChangeNodeTextContent = memo(function ChangeNodeTextContent({
 }) {
   const localBookmarkNames = new Set(change.localBookmarks.map((b) => b.name));
   const localTagNames = new Set(change.localTags.map((t) => t.name));
-  const style = graphStyle.value;
 
   return (
     <div
@@ -560,11 +553,8 @@ const MemoizedChangeNodeTextContent = memo(function ChangeNodeTextContent({
             </RemoteTagPill>
           ))}
         <span>{change.label}</span>
-        {style === "compact" && !change.mine && change.authorName && (
-          <span class={styles.authorSubdued}>{change.authorName}</span>
-        )}
+        {!change.mine && change.authorName && <span class={styles.authorSubdued}>{change.authorName}</span>}
       </div>
-      {style !== "compact" && <div class={styles.description}>{change.description}</div>}
       {showChangedFiles.value && !change.elided && change.changedFiles && change.changedFiles.length > 0 && (
         <ChangedFileList change={change} />
       )}

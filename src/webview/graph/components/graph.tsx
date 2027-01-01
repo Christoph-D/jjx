@@ -3,7 +3,6 @@ import { useRef } from "preact/hooks";
 import {
   currentChanges,
   currentGraph,
-  graphStyle,
   maxPrefixLength,
   offsetWidth,
   changeIdHorizontalOffset,
@@ -63,14 +62,11 @@ export function Graph() {
 
   const changes = currentChanges.value;
   const graph = currentGraph.value;
-  const style = graphStyle.value;
   const showingFiles = showChangedFiles.value;
-  const compact = style === "compact";
 
   return (
     <div
       id="graph"
-      data-mode={compact ? "compact" : "full"}
       onClick={handleBackgroundClick}
       style={{
         "--change-id-ch-width": `${maxPrefixLength.value}ch`,
@@ -92,7 +88,6 @@ export function Graph() {
               index={index}
               nodeData={nodeData ?? null}
               changeIdRef={index === 0 ? firstChangeIdRef : undefined}
-              compact={compact}
               showingFiles={showingFiles}
             />
           );

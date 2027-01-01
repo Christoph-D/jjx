@@ -43,8 +43,6 @@ export interface RegularChangeNode extends ChangeNodeBase {
   // content address that stays valid even if the change is rewritten.
   commitId: string;
   label: string;
-  description: string;
-  tooltip: string;
   currentWorkingCopy: boolean;
   localBookmarks: LogEntryLocalRef[];
   remoteBookmarks: LogEntryRemoteRef[];
@@ -191,7 +189,6 @@ export type ExtensionToWebviewMessage =
       changes: ChangeNode[];
       laneInfo: ChangeIdGraph;
       changeDoubleClickAction: string;
-      graphStyle: string;
       maxPrefixLength: number;
       offsetWidth: number;
       scrollMode: GraphScrollMode;
