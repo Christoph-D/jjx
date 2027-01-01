@@ -9,6 +9,11 @@ import {
   changeIdHorizontalOffset,
   scrollY,
   showChangedFiles,
+  selectedNodes,
+  selectionAnchorId,
+  isDragging,
+  justFinishedDrag,
+  postMessage,
 } from "../signals";
 import { ChangeNodeRow } from "./change-node";
 import { NodeCircles } from "./node-circle";
@@ -20,6 +25,21 @@ export function Graph() {
   const firstChangeIdRef = useRef<HTMLDivElement>(null);
 
   useKeyboardShortcuts();
+
+  const handleBackgroundClick = (e: MouseEvent) => {
+    if (isDragging.value || justFinishedDrag.value) {
+      return;
+    }
+    if ((e.target as Element).closest?.("[data-change-id]")) {
+      return;
+    }
+    selectionAnchorId.value = null;
+    if (selectedNodes.value.size === 0) {
+      return;
+    }
+    selectedNodes.value = new Set();
+    postMessage({ command: "selectChange", selectedNodes: [] });
+  };
 
   useSignalEffect(() => {
     const changes = currentChanges.value;
@@ -49,6 +69,7 @@ export function Graph() {
     <div
       id="graph"
       data-mode={compact ? "compact" : "full"}
+      onClick={handleBackgroundClick}
       style={{
         "--change-id-ch-width": `${maxPrefixLength.value}ch`,
         "--change-id-offset-width": `${offsetWidth.value}ch`,

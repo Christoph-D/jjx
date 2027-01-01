@@ -21,6 +21,7 @@ body {
 
 #graph {
   position: relative;
+  min-height: 100vh;
   padding-left: 8px;
   user-select: none;
 }

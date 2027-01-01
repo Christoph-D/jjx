@@ -31,6 +31,12 @@ test("multi-select in the graph", async ({ graphFrame, testRepo, workbox }) => {
     // Ctrl/Cmd+click toggles it back in.
     await nodes.nth(2).click({ modifiers: [mod] });
     await expect(nodes.nth(2)).toHaveAttribute("data-selected");
+
+    // Clicking empty space below all rows clears the selection.
+    const rowsBottom = await graphFrame.locator("#nodes").evaluate((el) => el.getBoundingClientRect().bottom);
+    const graphTop = await graphFrame.locator("#graph").evaluate((el) => el.getBoundingClientRect().top);
+    await graphFrame.locator("#graph").click({ position: { x: 20, y: rowsBottom - graphTop + 20 } });
+    await expect(graphFrame.locator("#nodes > div[data-selected]")).toHaveCount(0);
   });
 
   await test.step("shift+click over elided commits leaves the selection unchanged and warns", async () => {
