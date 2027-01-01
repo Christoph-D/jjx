@@ -1007,6 +1007,18 @@ export function registerInitCommands(state: ExtensionState): void {
   );
 
   context.subscriptions.push(
+    vscode.commands.registerCommand("jj.toggleChangedFiles.show", async () => {
+      await state.graphWebview!.showChangedFiles();
+    }),
+  );
+
+  context.subscriptions.push(
+    vscode.commands.registerCommand("jj.toggleChangedFiles.hide", async () => {
+      await state.graphWebview!.hideChangedFiles();
+    }),
+  );
+
+  context.subscriptions.push(
     vscode.commands.registerCommand("jj.toggleElideImmutableCommits.show", async () => {
       await state.graphWebview!.disableElideImmutableCommits();
     }),

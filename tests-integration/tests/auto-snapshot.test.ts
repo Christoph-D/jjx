@@ -1,4 +1,4 @@
-import { test, expect, runCommand, waitForSCMView, type TestRepo } from "./base-test";
+import { test, expect, runCommand, waitForSCMView, graphPaneHeader, type TestRepo } from "./base-test";
 
 /** The descriptions of the two most recent operations (newest first), without snapshotting the working copy. */
 async function latestOperations(testRepo: TestRepo): Promise<string[]> {
@@ -22,6 +22,7 @@ test.describe("auto snapshot disabled", () => {
     graphFrame,
     testRepo,
     workbox,
+    scmView,
   }) => {
     test.slow();
 
@@ -47,6 +48,7 @@ test.describe("auto snapshot disabled", () => {
     // Passive view refreshes honor the setting as well: changing a graph setting re-renders the
     // graph (now with changed files) without snapshotting.
     await testRepo.writeFile(".vscode/settings.json", '{"jjx.showChangedFiles": true}');
+    await graphPaneHeader(scmView).getByRole("button", { name: "Show Changed Files" }).click();
     await expect(graphFrame.locator('[data-role="changed-file"][data-path="a.txt"]')).toBeVisible();
     expect(await latestOperations(testRepo)).toEqual([
       expect.stringMatching(/^point bookmark marker to commit /),

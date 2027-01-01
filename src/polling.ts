@@ -221,6 +221,9 @@ export function createPolling(
           if (e.affectsConfiguration("jjx.elideImmutableCommits")) {
             await state.graphWebview.resetElideOverride();
           }
+          if (e.affectsConfiguration("jjx.showChangedFiles")) {
+            await state.graphWebview.resetChangedFilesVisibility();
+          }
           await state.graphWebview.refresh();
         }
       }

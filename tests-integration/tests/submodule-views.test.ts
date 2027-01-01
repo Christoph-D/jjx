@@ -51,6 +51,7 @@ test.describe("with showChangedFiles enabled", () => {
     const readmeFile = changeRow.locator('[data-role="changed-file"][data-path="README.md"]');
 
     await test.step("the changed-files list marks the submodule entry", async () => {
+      await graphPaneHeader(scmView).getByRole("button", { name: "Show Changed Files" }).click();
       await expect(childFile).toBeVisible();
       await expect(childFile).toHaveText(/child\s*\(submodule\)/);
       await expect(childFile).toHaveAttribute("title", "Submodule diff unavailable");

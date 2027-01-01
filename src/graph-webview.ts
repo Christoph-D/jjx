@@ -89,6 +89,7 @@ export class JJGraphWebview implements vscode.WebviewViewProvider {
   private currentChanges: ChangeNode[] = [];
   private changesById = new Map<FullChangeId, RegularChangeNode>();
   private elideOverride: boolean | null = null;
+  private changedFilesVisible = false;
   private expandedHiddenIds = new Set<string>();
   private logLimitExpansionCount = 0;
   private loadedLogEntries: LoadedLogEntries | undefined;
@@ -822,6 +823,7 @@ export class JJGraphWebview implements vscode.WebviewViewProvider {
     });
 
     await this.updateElidingContext();
+    await this.updateChangedFilesContext();
     await this.refresh();
   }
 
@@ -934,6 +936,8 @@ export class JJGraphWebview implements vscode.WebviewViewProvider {
     }
     if (prevRoot !== repo.repositoryRoot) {
       this.clearLocalExpansion();
+      this.changedFilesVisible = false;
+      await this.updateChangedFilesContext();
       await this.refresh();
     }
   }
@@ -995,6 +999,43 @@ export class JJGraphWebview implements vscode.WebviewViewProvider {
     return true;
   }
 
+  public async showChangedFiles(): Promise<void> {
+    if (!this.repository || getShowChangedFilesMode(this.repository.repositoryRoot) === "disabled") {
+      return;
+    }
+    this.changedFilesVisible = true;
+    await this.updateChangedFilesContext();
+    await this.refresh();
+  }
+
+  public async hideChangedFiles(): Promise<void> {
+    if (!this.repository || getShowChangedFilesMode(this.repository.repositoryRoot) === "disabled") {
+      return;
+    }
+    this.changedFilesVisible = false;
+    await this.updateChangedFilesContext();
+    await this.refresh();
+  }
+
+  public async resetChangedFilesVisibility(): Promise<void> {
+    this.changedFilesVisible = false;
+    await this.updateChangedFilesContext();
+  }
+
+  private getChangedFilesState(): { enabled: boolean; visible: boolean; includeLineCounts: boolean } {
+    const mode = this.repository ? getShowChangedFilesMode(this.repository.repositoryRoot) : "disabled";
+    const enabled = mode !== "disabled";
+    const visible = enabled && this.changedFilesVisible;
+    return { enabled, visible, includeLineCounts: visible && mode === "include-lines" };
+  }
+
+  private async updateChangedFilesContext(
+    state: { enabled: boolean; visible: boolean } = this.getChangedFilesState(),
+  ): Promise<void> {
+    await vscode.commands.executeCommand("setContext", "jjGraphView.changedFilesEnabled", state.enabled);
+    await vscode.commands.executeCommand("setContext", "jjGraphView.changedFilesVisible", state.visible);
+  }
+
   public async enableElideImmutableCommits(): Promise<void> {
     this.elideOverride = true;
     this.clearLocalExpansion();
@@ -1052,9 +1093,10 @@ export class JJGraphWebview implements vscode.WebviewViewProvider {
 
       const configuredLogLimit = config.get<number>("logLimit") ?? DEFAULT_LOG_LIMIT;
       const logLimit = configuredLogLimit + this.logLimitExpansionCount * TEMPORARY_LOG_LIMIT_INCREASE;
-      const showChangedFilesMode = getShowChangedFilesMode(this.repository.repositoryRoot);
-      const showChangedFiles = showChangedFilesMode !== "disabled";
-      const includeLineCounts = showChangedFilesMode === "include-lines";
+      const changedFilesState = this.getChangedFilesState();
+      const showChangedFiles = changedFilesState.visible;
+      const includeLineCounts = changedFilesState.includeLineCounts;
+      await this.updateChangedFilesContext(changedFilesState);
       const cached = options.reuseEntries ? this.loadedLogEntries : undefined;
       let rawEntries: LogEntry[] | undefined;
       if (
