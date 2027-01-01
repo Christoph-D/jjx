@@ -56,8 +56,12 @@ const timelineRefresh = (workbox: Page): Locator =>
 /** The view's scroll position; rows scrolled out of view may still be rendered, so it is the reliable measure. */
 const scrollOffset = (timeline: Locator): Promise<number> =>
   timeline.evaluate((el) => {
-    const offset = -parseFloat((el.querySelector(".monaco-list-rows") as HTMLElement).style.top ?? "0");
-    return offset === 0 ? 0 : offset;
+    const rows = el.querySelector(".monaco-list-rows") as HTMLElement;
+    const transform = getComputedStyle(rows).transform;
+    const translateY = transform && transform !== "none" ? new DOMMatrixReadOnly(transform).m42 : 0;
+    const top = parseFloat(rows.style.top) || 0;
+    const offset = -(top + translateY);
+    return offset <= 0 ? 0 : offset;
   });
 
 /** Whether the entry with the text `label` lies within the view's viewport. */

@@ -79,9 +79,30 @@ export class TestRepo {
   }
 
   async commit(message: string): Promise<string> {
-    await this.jjCommand(["commit", "-m", message]);
-    const entries = await this.log("@-");
-    return entries[0].change_id;
+    for (let attempt = 0; ; attempt++) {
+      const before = await this.getChangeId("@");
+      const result = await this.runJjCommandOnce(["commit", "-m", message]);
+      if (result.exitCode === 0) {
+        return await this.getChangeId("@-");
+      }
+      const committed = await this.getChangeId("@-").catch(() => undefined);
+      if (before !== undefined && committed === before) {
+        return committed;
+      }
+      const transient = process.platform === "win32" || isTransientLockError(result.stderr);
+      if (attempt >= 7 || !transient) {
+        throw new Error(
+          `jj commit -m ${message} failed in ${this.repoPath} with exit code ${result.exitCode}:\n\n` +
+            `stdout:\n${result.stdout}\n\nstderr:\n${result.stderr}`,
+        );
+      }
+      await new Promise((resolve) => setTimeout(resolve, 250 * (attempt + 1)));
+    }
+  }
+
+  private async getChangeId(rev: string): Promise<string> {
+    const result = await this.jjCommand(["--ignore-working-copy", "log", "-r", rev, "--no-graph", "-T", "change_id"]);
+    return result.stdout.trim();
   }
 
   async log(rev: string = "all()"): Promise<LogEntry[]> {
@@ -191,40 +212,43 @@ export class TestRepo {
     return this.runJjCommand(args, true);
   }
 
-  private async runJjCommand(args: string[], allowFailure: boolean): Promise<JJCommandResult> {
+  private async runJjCommandOnce(args: string[]): Promise<JJCommandResult> {
     let config: string[] = [];
     if (TestRepo.userName && TestRepo.userEmail) {
       config = ["--config", `user.name=${TestRepo.userName}`, "--config", `user.email=${TestRepo.userEmail}`];
     }
-    const jjPath = this.jjPath;
     const fullArgs = config.concat(args);
-    const maxAttempts = 8;
-    for (let attempt = 0; ; attempt++) {
-      const raw = await new Promise<{
-        stdout: string;
-        stderr: string;
-        exitCode: number;
-        spawnError: string;
-      }>((resolve) => {
-        execFile(jjPath, fullArgs, { cwd: this.repoPath, timeout: 10000 }, (error, stdout, stderr) => {
-          const stderrText = stderr?.toString() ?? "";
-          resolve({
-            stdout: stdout?.toString() ?? "",
-            stderr: stderrText,
-            exitCode: error ? (typeof error.code === "number" ? error.code : 1) : 0,
-            spawnError: error?.message ?? "",
-          });
+    const raw = await new Promise<{
+      stdout: string;
+      stderr: string;
+      exitCode: number;
+      spawnError: string;
+    }>((resolve) => {
+      execFile(this.jjPath, fullArgs, { cwd: this.repoPath, timeout: 30000 }, (error, stdout, stderr) => {
+        const stderrText = stderr?.toString() ?? "";
+        resolve({
+          stdout: stdout?.toString() ?? "",
+          stderr: stderrText,
+          exitCode: error ? (typeof error.code === "number" ? error.code : 1) : 0,
+          spawnError: error?.message ?? "",
         });
       });
-      const result: JJCommandResult = {
-        stdout: raw.stdout,
-        stderr: raw.stderr.length > 0 ? raw.stderr : raw.spawnError,
-        exitCode: raw.exitCode,
-      };
+    });
+    return {
+      stdout: raw.stdout,
+      stderr: raw.stderr.length > 0 ? raw.stderr : raw.spawnError,
+      exitCode: raw.exitCode,
+    };
+  }
+
+  private async runJjCommand(args: string[], allowFailure: boolean): Promise<JJCommandResult> {
+    const maxAttempts = 8;
+    for (let attempt = 0; ; attempt++) {
+      const result = await this.runJjCommandOnce(args);
       if (result.exitCode !== 0 && allowFailure) {
         return result;
       }
-      const transient = process.platform === "win32" || isTransientLockError(raw.stderr);
+      const transient = process.platform === "win32" || isTransientLockError(result.stderr);
       if (result.exitCode === 0 || attempt >= maxAttempts - 1 || !transient) {
         if (result.exitCode !== 0) {
           throw new Error(

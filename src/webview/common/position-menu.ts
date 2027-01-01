@@ -9,6 +9,8 @@ const COLUMN_LAYOUT_PROPERTIES = [
   "columnGap",
   "columnRule",
   "maxHeight",
+  "maxWidth",
+  "overflowY",
   "width",
 ] as const;
 
@@ -53,12 +55,18 @@ function fitMenuToViewport(menu: HTMLElement): void {
   clearColumnLayout(menu);
 
   const availableHeight = window.innerHeight - 2 * VIEWPORT_MARGIN;
+  const availableWidth = window.innerWidth - 2 * VIEWPORT_MARGIN;
+  if (availableWidth <= 0) {
+    return;
+  }
+
+  menu.style.boxSizing = "border-box";
+  menu.style.maxWidth = availableWidth + "px";
   const { width, height } = menu.getBoundingClientRect();
   if (availableHeight <= 0 || height <= availableHeight) {
     return;
   }
 
-  menu.style.boxSizing = "border-box";
   menu.style.columnFill = "auto";
   menu.style.columnGap = COLUMN_GAP + "px";
   menu.style.columnRule = COLUMN_RULE;
@@ -67,14 +75,22 @@ function fitMenuToViewport(menu: HTMLElement): void {
   // Entries that do not fit flow into further columns outside the menu's box (without
   // background and border), so the column count can only be found by laying it out.
   for (let columns = Math.ceil(height / availableHeight); columns <= menu.children.length; columns++) {
+    const menuWidth = columns * width + (columns - 1) * COLUMN_GAP;
+    if (menuWidth > availableWidth) {
+      break;
+    }
     menu.style.columnCount = String(columns);
-    menu.style.width = columns * width + (columns - 1) * COLUMN_GAP + "px";
+    menu.style.width = menuWidth + "px";
     if (menu.scrollWidth <= menu.clientWidth) {
       return;
     }
   }
 
   clearColumnLayout(menu);
+  menu.style.boxSizing = "border-box";
+  menu.style.maxHeight = availableHeight + "px";
+  menu.style.maxWidth = availableWidth + "px";
+  menu.style.overflowY = "auto";
 }
 
 function clearColumnLayout(menu: HTMLElement): void {

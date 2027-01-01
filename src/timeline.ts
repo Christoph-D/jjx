@@ -191,6 +191,7 @@ class JJTimelineProvider implements vscode.TimelineProvider, vscode.WorkspaceTim
   readonly onDidChangeTimeline = this._onDidChangeTimeline.event;
   private readonly _onDidChangeWorkspaceTimeline = new vscode.EventEmitter<void>();
   readonly onDidChangeWorkspaceTimeline = this._onDidChangeWorkspaceTimeline.event;
+  private repoUpdateGeneration = 0;
 
   constructor(private readonly state: ExtensionState) {
     const disposables = state.context.subscriptions;
@@ -198,6 +199,7 @@ class JJTimelineProvider implements vscode.TimelineProvider, vscode.WorkspaceTim
     // repository changes, so new commits and working-copy changes show up.
     state.workspaceSCM.onDidRepoUpdate(
       ({ repoSCM, operationId }) => {
+        this.repoUpdateGeneration++;
         // The SCM view catches up with an explicit Timeline refresh a moment later. If every
         // cached timeline that covers the repository was already read at that operation, the
         // update changes nothing the view shows, so keep the cache and avoid a reload (which
@@ -257,10 +259,7 @@ class JJTimelineProvider implements vscode.TimelineProvider, vscode.WorkspaceTim
           return;
         }
         try {
-          const operationId =
-            !ignoreWorkingCopy || repo.operationId === undefined
-              ? await repo.repository.getLatestOperationId({ ignoreWorkingCopy, token })
-              : repo.operationId;
+          const operationId = await repo.repository.getLatestOperationId({ ignoreWorkingCopy, token });
           operationIds.set(repo.repositoryRoot, operationId);
         } catch (error) {
           this.reportError(error, token, target(repo));
@@ -331,6 +330,7 @@ class JJTimelineProvider implements vscode.TimelineProvider, vscode.WorkspaceTim
     const key = `${repo.repositoryRoot}\0${relativePath}`;
     const cached = this.cache.get(key);
     const explicit = options.triggerKind === vscode.TimelineTriggerKind.Invoke;
+    const generation = this.repoUpdateGeneration;
     try {
       const operationIds = await this.resolveOperationIds(
         [repo],
@@ -360,6 +360,9 @@ class JJTimelineProvider implements vscode.TimelineProvider, vscode.WorkspaceTim
         }
         items = this.createItems(entries, kind, repo.repository, kind === "file" ? relativePath : undefined);
         this.remember(key, { operationIds, items, explicit });
+        if (generation !== this.repoUpdateGeneration) {
+          this.fireChanged();
+        }
       }
       return paginate(items, options);
     } catch (error) {
@@ -378,6 +381,7 @@ class JJTimelineProvider implements vscode.TimelineProvider, vscode.WorkspaceTim
     const cached = this.cache.get(WORKSPACE_CACHE_KEY);
     const explicit = options.triggerKind === vscode.TimelineTriggerKind.Invoke;
     const target = (repo: RepoInfo): string => `${repo.repositoryRoot} in the workspace`;
+    const generation = this.repoUpdateGeneration;
     try {
       const operationIds = await this.resolveOperationIds(repos, options.triggerKind, token, target, cached);
       if (token.isCancellationRequested) {
@@ -422,6 +426,9 @@ class JJTimelineProvider implements vscode.TimelineProvider, vscode.WorkspaceTim
           // repository's log order, so sorting by them merges the repositories chronologically.
           .sort((a, b) => b.timestamp - a.timestamp);
         this.remember(WORKSPACE_CACHE_KEY, { operationIds: loadedOperationIds, items, explicit });
+        if (generation !== this.repoUpdateGeneration) {
+          this.fireChanged();
+        }
       }
       return paginate(items, options);
     } catch (error) {
