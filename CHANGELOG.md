@@ -1,5 +1,34 @@
 # Change Log
 
+## 1.20.0
+
+### New Features
+
+- **Changed files in the graph view** - New toggle button to show each commit's changed files (like `jj log -s`); the
+  feature is no longer experimental
+- **jjx.showChangedFilesMode** - Replaces `jjx.showChangedFiles` and controls how changed files are shown:
+  `"filenames-only"` (default, faster) or `"include-lines"` with added/removed line counts per file
+- **New Child with Selected as Parents** - The graph view's context menu has a new item that creates a new change with
+  all selected changes as parents. It replaces the "Create New Change with Selected as Parents" toolbar button
+- **Loading indicator** - The graph and operation views show a loading indicator while `jj log` runs, so slow refreshes
+  are visible
+
+### Removed
+
+- **Full graph view** - Removed the `"full"` graph style and the `jjx.graphStyle` setting. The compact view was always
+  the default and the full view was too cluttered to be very useful; commit details remain available in the tooltips
+- **jjx.showChangedFiles** - Replaced by `jjx.showChangedFilesMode`. Use the new toolbar toggle to show/hide changed
+  files
+
+### Bug Fixes
+
+- **Graph scroll position** - The scroll position is now controlled more intentionally to minimize surprises
+- **Clear selection** - Clicking the empty space below the rows in the graph view clears the selection
+
+### Performance
+
+- Skip requesting changed-file data for elided commits in the graph log
+
 ## 1.19.0
 
 ### New Features
