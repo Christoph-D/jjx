@@ -172,6 +172,72 @@ test("take screenshot of jj graph for readme", async ({ userDataDir, graphFrame,
   });
 });
 
+test("take screenshot of changed files in the graph", async ({
+  userDataDir,
+  scmView,
+  graphFrame,
+  testRepo,
+  workbox,
+}) => {
+  await workbox.setViewportSize({ width: 1920, height: 1080 });
+  await initializeSettings(userDataDir, ZOOM_LEVEL);
+  await addSettings(userDataDir, { "jjx.showChangedFilesMode": "include-lines" });
+
+  await testRepo.writeFile("src/util.py", "one\ntwo\nthree\n");
+  await testRepo.writeFile("notes.txt", "Old note line 1\nOld note line 2\n");
+  await testRepo.commit("initial commit");
+
+  await testRepo.writeFile("src/util.py", "one\ntwo updated\nthree\nfour\n");
+  await testRepo.writeFile("src/main.py", "line 1\nline 2\nline 3\n");
+  await testRepo.deleteFile("notes.txt");
+  await testRepo.commit("feat: Support greeting formats");
+
+  const nodes = graphFrame.locator("#nodes > div");
+  await expect(nodes).toHaveCount(4);
+
+  const graphPane = scmView.locator(".pane-header", { hasText: "JJ Graph" }).first();
+  await graphPane.getByRole("button", { name: "Show Changed Files" }).click();
+  await expect(graphPane.getByRole("button", { name: "Hide Changed Files" })).toBeVisible();
+
+  const featureRow = nodes.filter({ hasText: "feat: Support greeting formats" });
+  const modifiedFile = featureRow.locator('[data-role="changed-file"][data-path="src/util.py"]');
+  await expect(modifiedFile).toContainText("+2");
+  await expect(modifiedFile).toContainText("-1");
+  const addedFile = featureRow.locator('[data-role="changed-file"][data-path="src/main.py"]');
+  await expect(addedFile).toContainText("+3");
+  const deletedFile = featureRow.locator('[data-role="changed-file"][data-path="notes.txt"]');
+  await expect(deletedFile).toContainText("-2");
+
+  await workbox.mouse.move(0, 0);
+  await workbox.waitForTimeout(500);
+
+  const graphHeader = workbox.getByRole("button", { name: /JJ Graph.*Section/i }).first();
+  const headerBox = await graphHeader.boundingBox();
+  if (!headerBox) {
+    throw new Error("Graph header not found");
+  }
+
+  const sideBar = workbox.locator(".part.sidebar");
+  const sideBarBox = await sideBar.boundingBox();
+  if (!sideBarBox) {
+    throw new Error("Sidebar not found");
+  }
+
+  const lastNodeBox = await nodes.last().boundingBox();
+  if (!lastNodeBox) {
+    throw new Error("Graph nodes not laid out");
+  }
+
+  const clip = {
+    x: scaleToZoomLevel(headerBox.x),
+    y: scaleToZoomLevel(headerBox.y) + 1,
+    width: scaleToZoomLevel(sideBarBox.x + sideBarBox.width - headerBox.x),
+    height: scaleToZoomLevel(lastNodeBox.y + lastNodeBox.height - headerBox.y) + 8,
+  };
+
+  await screenshot(workbox, "changed-files.png", clip);
+});
+
 test("take screenshot of the details view", async ({ userDataDir, scmView, graphFrame, testRepo, workbox }) => {
   const identityConfig = ["--config", "user.name=Some User", "--config", "user.email=code@example.com"];
 

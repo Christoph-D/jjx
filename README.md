@@ -38,8 +38,8 @@ control system.
 - Compare two selected changes with a diff or interdiff
 - Create merge changes by selecting multiple changes and then pressing the "+" button
 - Drag & drop changes onto other changes
-- Show each commit's changed files inline in the graph (like `jj log -s`), with one-click diff opening (configure how
-  with `jjx.showChangedFilesMode`)
+- Show changed files (like `jj log -s`); configure line deltas with `jjx.showChangedFilesMode`  
+  ![changed files in the graph](images/changed-files.png)
 - Keyboard shortcuts:
   - `ArrowUp` / `ArrowDown`: Move the selection by one change
   - `Shift` + `ArrowUp` / `ArrowDown`: Extend the selection by one change, like a `Shift` + click
@@ -212,6 +212,7 @@ If you experience performance issues, try these steps:
 
 - Disable `jjx.enableAnnotations`, blame annotations are expensive to compute for large repos
 - Lower `jjx.logLimit` to show fewer commits in the graph
+- Set `jjx.showChangedFilesMode` to `"filenames-only"`, per-file deltas are expensive to compute for `jj`
 
 ## 🙏 Acknowledgements
 
