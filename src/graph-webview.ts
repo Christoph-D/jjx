@@ -176,6 +176,7 @@ export class JJGraphWebview implements vscode.WebviewViewProvider {
               }
               await repo.editRetryImmutable(message.changeId);
             }
+            await this.refresh();
           } catch (error: unknown) {
             showErrorMessage("Failed to switch to change", error);
           }
@@ -190,6 +191,7 @@ export class JJGraphWebview implements vscode.WebviewViewProvider {
               return;
             }
             await repo.editRetryImmutable(message.changeId);
+            await this.refresh();
           } catch (error: unknown) {
             showErrorMessage("Failed to switch to change", error);
           }

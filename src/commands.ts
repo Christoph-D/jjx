@@ -391,7 +391,8 @@ async function createChange(
   if (!sourceControl) {
     throw new Error("Repository not found");
   }
-  const repository = state.workspaceSCM.getRepositoryFromSourceControl(sourceControl);
+  const repoSCM = state.workspaceSCM.getRepositorySourceControlManagerFromSourceControl(sourceControl);
+  const repository = repoSCM?.repository;
   if (!repository) {
     throw new Error("Repository not found");
   }
@@ -407,6 +408,7 @@ async function createChange(
     }
   }
   sourceControl.inputBox.value = "";
+  await repoSCM?.checkForUpdates(undefined, "force");
 }
 
 /**
@@ -575,7 +577,8 @@ export function registerPreInitCommands(state: ExtensionState): void {
   });
 
   registerCommand(context, "jj.openMergeEditor", async (uri: vscode.Uri, changeId?: FullChangeId | "@") => {
-    const repo = state.workspaceSCM.getRepositoryFromUri(uri);
+    const repoSCM = state.workspaceSCM.getRepositorySourceControlManagerFromUri(uri);
+    const repo = repoSCM?.repositoryForPath(resolveRepositoryPath(uri));
     if (!repo) {
       throw new Error("Repository not found");
     }
@@ -597,6 +600,7 @@ export function registerPreInitCommands(state: ExtensionState): void {
           env: { JJX_MERGE_REAL_PATH: fsPath },
         }),
       );
+      await repoSCM?.checkForUpdates(undefined, "force");
     } catch (e) {
       const stderr = e instanceof Error ? ((e as { stderr?: string }).stderr ?? e.message) : String(e);
       if (typeof stderr === "string" && stderr.includes("unchanged")) {
@@ -818,6 +822,7 @@ export function registerInitCommands(state: ExtensionState): void {
       }
 
       await repository.restoreRetryImmutable(resourceGroup.id as FullChangeId | "@", paths);
+      await scm.checkForUpdates(undefined, "force");
     },
     { errorPrefix: "Failed to restore" },
   );
@@ -828,6 +833,7 @@ export function registerInitCommands(state: ExtensionState): void {
     async (...resourceStates: vscode.SourceControlResourceState[]) => {
       const resourceGroup = getSharedResourceGroup(resourceStates, state);
       const repository = getRequiredRepoFromGroup(state, resourceGroup);
+      const scm = state.workspaceSCM.getRepositorySourceControlManagerFromResourceGroup(resourceGroup);
 
       const destinationParentChange = await selectParentChange(repository);
       if (!destinationParentChange) {
@@ -839,6 +845,7 @@ export function registerInitCommands(state: ExtensionState): void {
         toRev: destinationParentChange.changeId.changeId,
         filepaths: resourceStates.map((rs) => resolveRepositoryPath(rs.resourceUri)),
       });
+      await scm?.checkForUpdates(undefined, "force");
     },
     { errorPrefix: "Failed to squash" },
   );
@@ -865,6 +872,7 @@ export function registerInitCommands(state: ExtensionState): void {
         toRev: "@",
         filepaths: resourceStates.map((rs) => resolveRepositoryPath(rs.resourceUri)),
       });
+      await scm?.checkForUpdates(undefined, "force");
     },
     { errorPrefix: "Failed to squash" },
   );
@@ -881,6 +889,7 @@ export function registerInitCommands(state: ExtensionState): void {
       if (selectedCommitChangeId && scm) {
         await scm.setSelectedCommit(selectedCommitChangeId);
       }
+      await scm?.checkForUpdates(undefined, "force");
     },
     { errorPrefix: "Failed to update description" },
   );
@@ -890,6 +899,7 @@ export function registerInitCommands(state: ExtensionState): void {
     "jj.squashToParentResourceGroup",
     async (resourceGroup: vscode.SourceControlResourceGroup) => {
       const repository = getRequiredRepoFromGroup(state, resourceGroup);
+      const scm = state.workspaceSCM.getRepositorySourceControlManagerFromResourceGroup(resourceGroup);
 
       const destinationParentChange = await selectParentChange(repository);
       if (!destinationParentChange) {
@@ -900,6 +910,7 @@ export function registerInitCommands(state: ExtensionState): void {
         fromRevs: ["@"],
         toRev: destinationParentChange.changeId.changeId,
       });
+      await scm?.checkForUpdates(undefined, "force");
     },
     { errorPrefix: "Failed to squash" },
   );
@@ -924,6 +935,7 @@ export function registerInitCommands(state: ExtensionState): void {
         fromRevs: [resourceGroup.id as FullChangeId | "@"],
         toRev: "@",
       });
+      await scm?.checkForUpdates(undefined, "force");
     },
     { errorPrefix: "Failed to squash" },
   );
@@ -946,6 +958,7 @@ export function registerInitCommands(state: ExtensionState): void {
         return;
       }
       await repository.restoreRetryImmutable(resourceGroup.id as FullChangeId | "@");
+      await scm?.checkForUpdates(undefined, "force");
     },
     { errorPrefix: "Failed to restore" },
   );
@@ -955,7 +968,9 @@ export function registerInitCommands(state: ExtensionState): void {
     "jj.editResourceGroup",
     async (resourceGroup: vscode.SourceControlResourceGroup) => {
       const repository = getRequiredRepoFromGroup(state, resourceGroup);
+      const scm = state.workspaceSCM.getRepositorySourceControlManagerFromResourceGroup(resourceGroup);
       await repository.editRetryImmutable(resourceGroup.id as FullChangeId | "@");
+      await scm?.checkForUpdates(undefined, "force");
     },
     { errorPrefix: "Failed to switch to change" },
   );
@@ -1038,7 +1053,9 @@ export function registerInitCommands(state: ExtensionState): void {
       if (selectedNodes.length < 1) {
         return;
       }
-      await state.graphWebview!.repository!.new(undefined, selectedNodes);
+      const repository = state.graphWebview!.repository!;
+      await repository.new(undefined, selectedNodes);
+      await state.workspaceSCM.getByRoot(repository.repositoryRoot)?.checkForUpdates(undefined, "force");
     },
     { errorPrefix: "Failed to create change" },
   );
@@ -1263,6 +1280,8 @@ export function registerInitCommands(state: ExtensionState): void {
         if (!repository) {
           return;
         }
+        const scm = state.workspaceSCM.getRepositorySourceControlManagerFromUri(textEditor.document.uri);
+        let didSquash = false;
 
         const items: ({ changeId: string } & vscode.QuickPickItem)[] = [];
 
@@ -1335,6 +1354,7 @@ export function registerInitCommands(state: ExtensionState): void {
             content: result,
             filepath: toFsPath(originalUri),
           });
+          didSquash = true;
         }
 
         const diffInput = getActiveTextEditorDiff();
@@ -1358,6 +1378,9 @@ export function registerInitCommands(state: ExtensionState): void {
             }),
             textEditor,
           );
+        }
+        if (didSquash) {
+          await scm?.checkForUpdates(undefined, "force");
         }
       } catch (error) {
         showErrorMessage("Failed to squash selection", error);
