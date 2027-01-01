@@ -12,12 +12,36 @@ function isElidedRow(row: HTMLElement): boolean {
   return row.dataset.changeId?.startsWith("~") ?? false;
 }
 
+/**
+ * Captures rows whose positions should be preserved across a graph update. The primary anchor is
+ * the visible row whose top edge is closest to the viewport top. Choosing by proximity rather
+ * than by first intersecting row prevents a barely visible sliver above the intended row (for
+ * example from subpixel scrolling) from becoming the anchor when row heights change. The nearest
+ * non-elided rows below and above are added as fallbacks in case the primary row disappears;
+ * elided rows are skipped because their synthetic change IDs may not survive the update.
+ */
 function captureScrollAnchors(): ScrollAnchor[] {
   const rows = Array.from(document.querySelectorAll<HTMLElement>("#nodes > [data-change-id]"));
   if (rows.length === 0) {
     return [];
   }
-  let topIndex = rows.findIndex((row) => row.getBoundingClientRect().bottom > 0);
+  const viewportHeight = window.innerHeight;
+  let topIndex = -1;
+  let closestTop = Infinity;
+  for (let i = 0; i < rows.length; i++) {
+    const rect = rows[i].getBoundingClientRect();
+    if (rect.bottom <= 0 || rect.top >= viewportHeight) {
+      continue;
+    }
+    const distance = Math.abs(rect.top);
+    if (distance < closestTop) {
+      closestTop = distance;
+      topIndex = i;
+    }
+  }
+  if (topIndex === -1) {
+    topIndex = rows.findIndex((row) => row.getBoundingClientRect().bottom > 0);
+  }
   if (topIndex === -1) {
     topIndex = rows.length - 1;
   }
