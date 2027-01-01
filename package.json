@@ -480,11 +480,6 @@
           "group": "navigation@5"
         },
         {
-          "command": "jj.newGraphWebview",
-          "when": "view == jjGraphWebview && jjGraphView.nodesSelected",
-          "group": "navigation@6"
-        },
-        {
           "command": "jj.toggleChangedFiles.show",
           "when": "view == jjGraphWebview && jjGraphView.changedFilesEnabled && !jjGraphView.changedFilesVisible",
           "group": "navigation@7"

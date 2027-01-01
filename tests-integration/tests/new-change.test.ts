@@ -26,32 +26,6 @@ test("create new child change from context menu", async ({ graphFrame, testRepo 
   await expectParents(testRepo, { "@": ["A"] });
 });
 
-test("create new change with multiple parents via toolbar", async ({ graphFrame, testRepo, workbox }) => {
-  const changeIdA = await testRepo.commitFile("a.txt", "content a", "A");
-  await testRepo.commitFile("b.txt", "content b", "B");
-  await testRepo.jjCommand(["new", changeIdA]);
-  await testRepo.commitFile("c.txt", "content c", "C");
-
-  const nodes = graphFrame.locator("#nodes > div");
-  await expect(nodes).toHaveCount(5);
-
-  const commitB = nodes.nth(2);
-  const commitC = nodes.nth(1);
-
-  await commitB.click();
-  await expect(commitB).toHaveAttribute("data-selected");
-  await commitC.click({ modifiers: ["Shift"] });
-  await expect(commitC).toHaveAttribute("data-selected");
-
-  const newChangeButton = workbox.getByRole("button", { name: /Create New Change with Selected as Parents/i });
-  await expect(newChangeButton).toBeVisible();
-  await newChangeButton.click();
-
-  await expect(nodes).toHaveCount(5);
-
-  await expectParents(testRepo, { "@": ["B", "C"] }, { sort: true });
-});
-
 test("create new change via command palette", async ({ graphFrame, testRepo, workbox }) => {
   await testRepo.commitFile("a.txt", "content a", "A");
   await testRepo.commitFile("b.txt", "content b", "B");

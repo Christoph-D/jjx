@@ -197,7 +197,6 @@ export class JJGraphWebview implements vscode.WebviewViewProvider {
           // Elided ("~") nodes can never be selected.
           const selectedIds = message.selectedNodes.filter((id) => this.findRegularChange(id));
           this.selectedNodes = new Set(selectedIds);
-          vscode.commands.executeCommand("setContext", "jjGraphView.nodesSelected", selectedIds.length);
           this.fireSelection(this.resolveSelection(selectedIds));
           break;
         }
