@@ -96,13 +96,15 @@ export function initInfrastructure(state: ExtensionState) {
   );
 
   context.subscriptions.push(
-    state.workspaceSCM.onDidRepoUpdate(({ repoSCM, operationId }) => {
+    state.workspaceSCM.onDidRepoUpdate(({ repoSCM, operationId, forceRefresh }) => {
       const opLogRepo = operationLogManager.operationLogTreeDataProvider.getSelectedRepo();
       if (opLogRepo && opLogRepo.repositoryRoot === repoSCM.repositoryRoot) {
         void operationLogManager.refresh({ operationId });
       }
       if (graphWebview.repository && graphWebview.repository.repositoryRoot === repoSCM.repositoryRoot) {
-        void graphWebview.refresh({ operationId }).then(() => detailsWebview.refresh());
+        void graphWebview
+          .refresh({ operationId, showProgress: forceRefresh === "force" })
+          .then(() => detailsWebview.refresh());
       }
     }),
   );

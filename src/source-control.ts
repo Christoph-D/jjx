@@ -104,10 +104,12 @@ export class WorkspaceSourceControlManager {
   private _onDidRepoUpdate = new vscode.EventEmitter<{
     repoSCM: RepositorySourceControlManager;
     operationId?: string;
+    forceRefresh: ForceRefresh;
   }>();
   readonly onDidRepoUpdate: vscode.Event<{
     repoSCM: RepositorySourceControlManager;
     operationId?: string;
+    forceRefresh: ForceRefresh;
   }> = this._onDidRepoUpdate.event;
 
   constructor(private decorationProvider: JJDecorationProvider) {
@@ -285,7 +287,7 @@ export class WorkspaceSourceControlManager {
       );
       repoSCM.onDidUpdate(
         (e) => {
-          this._onDidRepoUpdate.fire({ repoSCM, operationId: e?.operationId });
+          this._onDidRepoUpdate.fire({ repoSCM, operationId: e?.operationId, forceRefresh: e.forceRefresh });
         },
         undefined,
         repoSCM.subscriptions,
@@ -485,8 +487,8 @@ class RepositorySourceControlManager {
   forceRefreshPending = false;
   private cancellationTokenSource = new vscode.CancellationTokenSource();
 
-  private _onDidUpdate = new vscode.EventEmitter<{ operationId?: string }>();
-  readonly onDidUpdate: vscode.Event<{ operationId?: string }> = this._onDidUpdate.event;
+  private _onDidUpdate = new vscode.EventEmitter<{ operationId?: string; forceRefresh: ForceRefresh }>();
+  readonly onDidUpdate: vscode.Event<{ operationId?: string; forceRefresh: ForceRefresh }> = this._onDidUpdate.event;
 
   operationId: string | undefined;
   fileStatusesByChange: Map<string, FileStatus[]> = new Map();
@@ -716,7 +718,7 @@ class RepositorySourceControlManager {
           return;
         }
         // Need to update the graph view to show the stale state.
-        this._onDidUpdate.fire({});
+        this._onDidUpdate.fire({ forceRefresh });
       }
       throw error;
     }
@@ -742,7 +744,7 @@ class RepositorySourceControlManager {
       // watchdog aborted) retries the same operation on the next poll.
       this.operationId = latestOperationId;
 
-      this._onDidUpdate.fire({ operationId: latestOperationId });
+      this._onDidUpdate.fire({ operationId: latestOperationId, forceRefresh });
     }
   }
 

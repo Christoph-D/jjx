@@ -36,6 +36,7 @@ import { joinRepositoryPath, repositoryRelativePath, toWorkspaceUri } from "./wo
 
 const rootChangeId = "z".repeat(32);
 const TEMPORARY_LOG_LIMIT_INCREASE = 10 * ELIDED_EXPANSION_LIMIT;
+const GRAPH_VIEW_ID = "jjGraphWebview";
 
 export interface GraphSelection {
   id: ChangeId;
@@ -65,6 +66,9 @@ export interface RefreshOptions {
    * during which only client-side state changed, such as revealing elided commits.
    */
   reuseEntries?: boolean;
+  /** Show a loading indicator in the graph view while `jj log` runs. Defaults to `true`;
+   * background polling and watching pass `false` to avoid flickering. */
+  showProgress?: boolean;
 }
 
 interface LoadedLogEntries {
@@ -112,7 +116,7 @@ export class JJGraphWebview implements vscode.WebviewViewProvider {
 
     // Register the webview provider
     context.subscriptions.push(
-      vscode.window.registerWebviewViewProvider("jjGraphWebview", this, {
+      vscode.window.registerWebviewViewProvider(GRAPH_VIEW_ID, this, {
         webviewOptions: {
           retainContextWhenHidden: true,
         },
@@ -1115,14 +1119,20 @@ export class JJGraphWebview implements vscode.WebviewViewProvider {
         rawEntries = cached.entries;
       } else {
         const logStart = performance.now();
-        rawEntries = await this.repository.log(getLogRevset(), logLimit, {
-          includeFiles: showChangedFiles,
-          includeLineCounts,
-          operationId,
-          elideImmutableCommits,
-          elidedVisibleImmutableParents,
-          revealedChangeIds: this.expandedHiddenIds,
-        });
+        const repository = this.repository;
+        const runLog = () =>
+          repository.log(getLogRevset(), logLimit, {
+            includeFiles: showChangedFiles,
+            includeLineCounts,
+            operationId,
+            elideImmutableCommits,
+            elidedVisibleImmutableParents,
+            revealedChangeIds: this.expandedHiddenIds,
+          });
+        rawEntries =
+          options.showProgress === false
+            ? await runLog()
+            : await vscode.window.withProgress({ location: { viewId: GRAPH_VIEW_ID } }, runLog);
         logger.info(`jj log took ${(performance.now() - logStart).toFixed(1)}ms`);
         this.loadedLogEntries = {
           repositoryRoot: this.repository.repositoryRoot,
@@ -1264,7 +1274,7 @@ export class JJGraphWebview implements vscode.WebviewViewProvider {
       if (error instanceof StaleWorkingCopyError) {
         const didAutoUpdate = await this.repository.tryAutoUpdateStale();
         if (didAutoUpdate) {
-          await this.refresh();
+          await this.refresh({ showProgress: options.showProgress });
           return;
         }
         const msg: ExtensionToWebviewMessage = {
