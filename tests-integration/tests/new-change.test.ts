@@ -26,6 +26,29 @@ test("create new child change from context menu", async ({ graphFrame, testRepo 
   await expectParents(testRepo, { "@": ["A"] });
 });
 
+test("create new child change with selected parents from context menu", async ({ graphFrame, testRepo }) => {
+  const changeIdA = await testRepo.commitFile("a.txt", "content a", "A");
+  await testRepo.commitFile("b.txt", "content b", "B");
+  await testRepo.jjCommand(["new", changeIdA]);
+  await testRepo.commitFile("c.txt", "content c", "C");
+
+  const nodes = graphFrame.locator("#nodes > div");
+  await expect(nodes).toHaveCount(5);
+
+  const commitB = nodes.nth(2);
+  const commitC = nodes.nth(1);
+
+  await commitB.click();
+  await commitC.click({ modifiers: ["Shift"] });
+  await expect(commitC).toHaveAttribute("data-selected");
+
+  await clickGraphMenuItem(graphFrame, commitC, "newChildSelected");
+
+  await expect(nodes).toHaveCount(5);
+
+  await expectParents(testRepo, { "@": ["B", "C"] }, { sort: true });
+});
+
 test("create new change via command palette", async ({ graphFrame, testRepo, workbox }) => {
   await testRepo.commitFile("a.txt", "content a", "A");
   await testRepo.commitFile("b.txt", "content b", "B");

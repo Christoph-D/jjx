@@ -12,9 +12,9 @@ export function ContextMenu() {
   const { change } = state;
   const isImmutable = change.branchType === "◆";
   const immutableIcon = isImmutable ? <ImmutableIcon /> : null;
+  const isSelectedWithOthers = selectedNodes.value.size > 1 && selectedNodes.value.has(change.id.changeId);
   const hasImmutableSelected =
-    selectedNodes.value.size > 1 &&
-    selectedNodes.value.has(change.id.changeId) &&
+    isSelectedWithOthers &&
     currentChanges.value.some((c) => c.branchType === "◆" && selectedNodes.value.has(c.id.changeId));
   const abandonSelectedIcon = hasImmutableSelected ? <ImmutableIcon /> : null;
 
@@ -44,6 +44,18 @@ export function ContextMenu() {
       >
         New Child
       </MenuItem>
+      {isSelectedWithOthers && (
+        <MenuItem
+          action="newChildSelected"
+          title="Create a New Child Change with Selected Changes as Parents"
+          onClick={() => {
+            postMessage({ command: "newChildChange", changeIds: Array.from(selectedNodes.value) });
+            contextMenu.value = null;
+          }}
+        >
+          New Child with Selected as Parents
+        </MenuItem>
+      )}
       <MenuSeparator />
       <MenuItem
         action="describe"
@@ -133,7 +145,7 @@ export function ContextMenu() {
       >
         Abandon Change{immutableIcon}
       </MenuItem>
-      {selectedNodes.value.size > 1 && selectedNodes.value.has(change.id.changeId) && (
+      {isSelectedWithOthers && (
         <MenuItem
           action="abandonSelected"
           onClick={() => {
