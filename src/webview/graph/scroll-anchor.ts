@@ -55,3 +55,18 @@ export function restoreScrollAnchor(anchors: readonly ScrollAnchor[]): boolean {
   }
   return false;
 }
+
+export function scrollWorkingCopyToTop(): boolean {
+  const row = document.querySelector<HTMLElement>("#nodes > [data-working-copy]");
+  if (!row) {
+    return false;
+  }
+  const rect = row.getBoundingClientRect();
+  if (rect.bottom > 0 && rect.top < window.innerHeight) {
+    return true;
+  }
+  if (rect.top !== 0) {
+    window.scrollBy(0, rect.top);
+  }
+  return true;
+}

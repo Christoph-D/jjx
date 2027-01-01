@@ -112,6 +112,57 @@ test.describe("commitAction = new", () => {
   });
 });
 
+test("editing an existing commit scrolls the working copy to the top", async ({ graphFrame, testRepo, workbox }) => {
+  test.slow();
+
+  let targetChangeId = "";
+  for (let i = 1; i <= 45; i++) {
+    const changeId = await testRepo.commitFile(`file-${i}.txt`, `content ${i}\n`, `commit ${i}`);
+    if (i === 22) {
+      targetChangeId = changeId;
+    }
+  }
+
+  await expect(graphFrame.locator("#nodes > div")).toHaveCount(47);
+  const targetRow = graphFrame.locator(rowSelector(targetChangeId));
+  await targetRow.click();
+  await graphFrame.evaluate(() => window.scrollTo(0, 0));
+  await expect(targetRow).not.toBeInViewport();
+
+  await workbox.keyboard.press("e");
+
+  await expect.poll(async () => (await testRepo.log("@"))[0].change_id).toBe(targetChangeId);
+  await expectRowAtTop(graphFrame, targetChangeId);
+});
+
+test("editing a visible commit keeps the scroll position", async ({ graphFrame, testRepo }) => {
+  test.slow();
+
+  let targetChangeId = "";
+  let aboveTargetChangeId = "";
+  for (let i = 1; i <= 45; i++) {
+    const changeId = await testRepo.commitFile(`file-${i}.txt`, `content ${i}\n`, `commit ${i}`);
+    if (i === 22) {
+      targetChangeId = changeId;
+    }
+    if (i === 30) {
+      aboveTargetChangeId = changeId;
+    }
+  }
+
+  await expect(graphFrame.locator("#nodes > div")).toHaveCount(47);
+  await scrollRowToTop(graphFrame, aboveTargetChangeId);
+  const scrollBefore = await graphFrame.evaluate(() => window.scrollY);
+  expect(scrollBefore).toBeGreaterThan(0);
+
+  const targetRow = graphFrame.locator(rowSelector(targetChangeId));
+  await expect(targetRow).toBeInViewport();
+  await clickGraphMenuItem(graphFrame, targetRow, "edit");
+
+  await expect.poll(async () => (await testRepo.log("@"))[0].change_id).toBe(targetChangeId);
+  await expect.poll(async () => graphFrame.evaluate(() => window.scrollY)).toBe(scrollBefore);
+});
+
 test("toggling elided commits keeps the top commit in place", async ({ graphFrame, testRepo, scmView }) => {
   test.slow();
 

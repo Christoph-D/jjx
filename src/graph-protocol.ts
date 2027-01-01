@@ -193,6 +193,7 @@ export type ExtensionToWebviewMessage =
       maxPrefixLength: number;
       offsetWidth: number;
       preserveScroll: boolean;
+      scrollToWorkingCopy: boolean;
       showTooltips: boolean;
       showChangedFiles: boolean;
       supportsTagTracking: boolean;

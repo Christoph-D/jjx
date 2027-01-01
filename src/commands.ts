@@ -970,7 +970,10 @@ export function registerInitCommands(state: ExtensionState): void {
       const repository = getRequiredRepoFromGroup(state, resourceGroup);
       const scm = state.workspaceSCM.getRepositorySourceControlManagerFromResourceGroup(resourceGroup);
       await repository.editRetryImmutable(resourceGroup.id as FullChangeId | "@");
-      await scm?.checkForUpdates(undefined, "force");
+      await scm?.checkForUpdates(undefined, "force", {
+        preserveGraphScroll: false,
+        scrollGraphToWorkingCopy: true,
+      });
     },
     { errorPrefix: "Failed to switch to change" },
   );

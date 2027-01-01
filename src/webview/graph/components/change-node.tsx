@@ -257,6 +257,7 @@ function ChangeNodeClass({
         modeClasses,
       )}
       data-selected={selected.value ? "" : undefined}
+      data-working-copy={currentWorkingCopy ? "true" : undefined}
       {...rest}
     >
       {children}

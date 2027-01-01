@@ -71,6 +71,8 @@ export interface RefreshOptions {
   showProgress?: boolean;
   /** Keep the current scroll position across the update. Defaults to `true`; pass `false` to scroll to the top. */
   preserveScroll?: boolean;
+  /** Scroll the working copy row to the top of the graph across the update. Defaults to `false`. */
+  scrollToWorkingCopy?: boolean;
 }
 
 interface LoadedLogEntries {
@@ -178,7 +180,7 @@ export class JJGraphWebview implements vscode.WebviewViewProvider {
                 return;
               }
               await repo.editRetryImmutable(message.changeId);
-              await this.refresh();
+              await this.refresh({ preserveScroll: false, scrollToWorkingCopy: true });
             }
           } catch (error: unknown) {
             showErrorMessage("Failed to switch to change", error);
@@ -194,7 +196,7 @@ export class JJGraphWebview implements vscode.WebviewViewProvider {
               return;
             }
             await repo.editRetryImmutable(message.changeId);
-            await this.refresh();
+            await this.refresh({ preserveScroll: false, scrollToWorkingCopy: true });
           } catch (error: unknown) {
             showErrorMessage("Failed to switch to change", error);
           }
@@ -1267,6 +1269,7 @@ export class JJGraphWebview implements vscode.WebviewViewProvider {
         maxPrefixLength,
         offsetWidth,
         preserveScroll: options.preserveScroll ?? true,
+        scrollToWorkingCopy: options.scrollToWorkingCopy ?? false,
         showTooltips: config.get<boolean>("showTooltips") ?? true,
         showChangedFiles,
         supportsTagTracking,
@@ -1282,7 +1285,11 @@ export class JJGraphWebview implements vscode.WebviewViewProvider {
       if (error instanceof StaleWorkingCopyError) {
         const didAutoUpdate = await this.repository.tryAutoUpdateStale();
         if (didAutoUpdate) {
-          await this.refresh({ showProgress: options.showProgress, preserveScroll: options.preserveScroll });
+          await this.refresh({
+            showProgress: options.showProgress,
+            preserveScroll: options.preserveScroll,
+            scrollToWorkingCopy: options.scrollToWorkingCopy,
+          });
           return;
         }
         const msg: ExtensionToWebviewMessage = {

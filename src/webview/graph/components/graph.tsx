@@ -9,6 +9,7 @@ import {
   changeIdHorizontalOffset,
   scrollY,
   scrollAnchors,
+  scrollToWorkingCopy,
   showChangedFiles,
   selectedNodes,
   selectionAnchorId,
@@ -21,7 +22,7 @@ import { NodeCircles } from "./node-circle";
 import { ConnectionLines } from "./connection-lines";
 import { useKeyboardShortcuts } from "../hooks/use-keyboard-shortcuts";
 import { getUniqueId } from "../../../graph-protocol";
-import { restoreScrollAnchor } from "../scroll-anchor";
+import { restoreScrollAnchor, scrollWorkingCopyToTop } from "../scroll-anchor";
 
 export function Graph() {
   const firstChangeIdRef = useRef<HTMLDivElement>(null);
@@ -45,6 +46,7 @@ export function Graph() {
 
   useSignalEffect(() => {
     const changes = currentChanges.value;
+    const shouldScrollToWorkingCopy = scrollToWorkingCopy.value;
     document.fonts.ready.then(() => {
       // A newer graph update may have queued its own callback while we were
       // waiting for fonts; a superseded callback must do nothing so the most
@@ -54,6 +56,9 @@ export function Graph() {
       }
       if (firstChangeIdRef.current) {
         changeIdHorizontalOffset.value = firstChangeIdRef.current.offsetWidth;
+      }
+      if (shouldScrollToWorkingCopy && scrollWorkingCopyToTop()) {
+        return;
       }
       if (!restoreScrollAnchor(scrollAnchors.value)) {
         window.scrollTo(0, scrollY.value);

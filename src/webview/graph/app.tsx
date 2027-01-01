@@ -9,6 +9,7 @@ import {
   offsetWidth,
   scrollY,
   scrollAnchors,
+  scrollToWorkingCopy,
   isStale,
   isJJNotFound,
   isNoRepoFound,
@@ -50,7 +51,7 @@ import { RegularChangeNode, type ExtensionToWebviewMessage } from "../../graph-p
 export function App() {
   useEffect(() => {
     const applyGraphUpdate = (message: PendingGraphUpdate) => {
-      const anchorsToRestore = message.preserveScroll ? captureScrollAnchors() : [];
+      const anchorsToRestore = message.preserveScroll && !message.scrollToWorkingCopy ? captureScrollAnchors() : [];
       isStale.value = false;
       isJJNotFound.value = false;
       isNoRepoFound.value = false;
@@ -83,6 +84,7 @@ export function App() {
       offsetWidth.value = message.offsetWidth;
       scrollAnchors.value = anchorsToRestore;
       scrollY.value = message.preserveScroll ? window.scrollY : 0;
+      scrollToWorkingCopy.value = message.scrollToWorkingCopy;
     };
 
     const dispose = effect(() => {

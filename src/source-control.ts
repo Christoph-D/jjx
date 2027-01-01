@@ -106,12 +106,14 @@ export class WorkspaceSourceControlManager {
     operationId?: string;
     forceRefresh: ForceRefresh;
     preserveGraphScroll?: boolean;
+    scrollGraphToWorkingCopy?: boolean;
   }>();
   readonly onDidRepoUpdate: vscode.Event<{
     repoSCM: RepositorySourceControlManager;
     operationId?: string;
     forceRefresh: ForceRefresh;
     preserveGraphScroll?: boolean;
+    scrollGraphToWorkingCopy?: boolean;
   }> = this._onDidRepoUpdate.event;
 
   constructor(private decorationProvider: JJDecorationProvider) {
@@ -294,6 +296,7 @@ export class WorkspaceSourceControlManager {
             operationId: e?.operationId,
             forceRefresh: e.forceRefresh,
             preserveGraphScroll: e.preserveGraphScroll,
+            scrollGraphToWorkingCopy: e.scrollGraphToWorkingCopy,
           });
         },
         undefined,
@@ -494,17 +497,21 @@ class RepositorySourceControlManager {
   forceRefreshPending = false;
   // True when a refresh requested while another was in flight should scroll the graph to the top.
   preserveGraphScrollPending: boolean | undefined;
+  // True when a refresh requested while another was in flight should scroll the graph to the working copy.
+  scrollGraphToWorkingCopyPending: boolean | undefined;
   private cancellationTokenSource = new vscode.CancellationTokenSource();
 
   private _onDidUpdate = new vscode.EventEmitter<{
     operationId?: string;
     forceRefresh: ForceRefresh;
     preserveGraphScroll?: boolean;
+    scrollGraphToWorkingCopy?: boolean;
   }>();
   readonly onDidUpdate: vscode.Event<{
     operationId?: string;
     forceRefresh: ForceRefresh;
     preserveGraphScroll?: boolean;
+    scrollGraphToWorkingCopy?: boolean;
   }> = this._onDidUpdate.event;
 
   operationId: string | undefined;
@@ -641,7 +648,7 @@ class RepositorySourceControlManager {
   async checkForUpdates(
     token: vscode.CancellationToken | undefined,
     forceRefresh: ForceRefresh,
-    options?: { preserveGraphScroll?: boolean },
+    options?: { preserveGraphScroll?: boolean; scrollGraphToWorkingCopy?: boolean },
   ) {
     const effectiveToken = token ?? this.cancellationTokenSource.token;
     if (forceRefresh === "force") {
@@ -651,6 +658,9 @@ class RepositorySourceControlManager {
     }
     if (options?.preserveGraphScroll === false) {
       this.preserveGraphScrollPending = false;
+    }
+    if (options?.scrollGraphToWorkingCopy) {
+      this.scrollGraphToWorkingCopyPending = true;
     }
 
     // Loop instead of just awaiting an in-flight refresh so that a "force" request is never lost
@@ -666,17 +676,25 @@ class RepositorySourceControlManager {
       }
       const pendingForce = this.forceRefreshPending;
       const pendingPreserveGraphScroll = this.preserveGraphScrollPending;
+      const pendingScrollGraphToWorkingCopy = this.scrollGraphToWorkingCopyPending;
       // An if-changed caller that already joined a refresh is done unless a force is pending.
-      if (!pendingForce && pendingPreserveGraphScroll === undefined && observedRefresh) {
+      if (
+        !pendingForce &&
+        pendingPreserveGraphScroll === undefined &&
+        pendingScrollGraphToWorkingCopy === undefined &&
+        observedRefresh
+      ) {
         return;
       }
       this.forceRefreshPending = false;
       this.preserveGraphScrollPending = undefined;
+      this.scrollGraphToWorkingCopyPending = undefined;
       const refreshForce: ForceRefresh = pendingForce ? "force" : "if-changed";
       this.checkForUpdatesPromise = this.checkForUpdatesWithDeadline(
         effectiveToken,
         refreshForce,
         pendingPreserveGraphScroll,
+        pendingScrollGraphToWorkingCopy,
       );
       try {
         await this.checkForUpdatesPromise;
@@ -697,6 +715,7 @@ class RepositorySourceControlManager {
     token: vscode.CancellationToken,
     forceRefresh: ForceRefresh,
     preserveGraphScroll?: boolean,
+    scrollGraphToWorkingCopy?: boolean,
   ): Promise<void> {
     const deadlineCancellation = new vscode.CancellationTokenSource();
     const parentCancellation = token.onCancellationRequested(() => deadlineCancellation.cancel());
@@ -708,7 +727,12 @@ class RepositorySourceControlManager {
       deadlineCancellation.cancel();
     }, TIMEOUTS.REFRESH_DEADLINE);
     try {
-      await this.checkForUpdatesUnsafe(deadlineCancellation.token, forceRefresh, preserveGraphScroll);
+      await this.checkForUpdatesUnsafe(
+        deadlineCancellation.token,
+        forceRefresh,
+        preserveGraphScroll,
+        scrollGraphToWorkingCopy,
+      );
     } catch (e) {
       if (!(e instanceof CancelledError)) {
         throw e;
@@ -727,6 +751,7 @@ class RepositorySourceControlManager {
     token: vscode.CancellationToken,
     forceRefresh: ForceRefresh,
     preserveGraphScroll?: boolean,
+    scrollGraphToWorkingCopy?: boolean,
   ) {
     // Only an explicit refresh snapshots the working copy; automatic refreshes (polling, file
     // watcher) do so only if jjx.autoSnapshot is enabled. Without a snapshot, jj never
@@ -749,11 +774,11 @@ class RepositorySourceControlManager {
           return;
         }
         if (didAutoUpdate) {
-          await this.checkForUpdatesUnsafe(token, forceRefresh, preserveGraphScroll);
+          await this.checkForUpdatesUnsafe(token, forceRefresh, preserveGraphScroll, scrollGraphToWorkingCopy);
           return;
         }
         // Need to update the graph view to show the stale state.
-        this._onDidUpdate.fire({ forceRefresh, preserveGraphScroll });
+        this._onDidUpdate.fire({ forceRefresh, preserveGraphScroll, scrollGraphToWorkingCopy });
       }
       throw error;
     }
@@ -779,7 +804,12 @@ class RepositorySourceControlManager {
       // watchdog aborted) retries the same operation on the next poll.
       this.operationId = latestOperationId;
 
-      this._onDidUpdate.fire({ operationId: latestOperationId, forceRefresh, preserveGraphScroll });
+      this._onDidUpdate.fire({
+        operationId: latestOperationId,
+        forceRefresh,
+        preserveGraphScroll,
+        scrollGraphToWorkingCopy,
+      });
     }
   }
 

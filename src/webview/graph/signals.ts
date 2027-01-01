@@ -47,6 +47,7 @@ export const supportsTagTracking = signal(false);
 export const currentWorkspace = signal<string | null>(null);
 export const scrollY = signal(0);
 export const scrollAnchors = signal<ScrollAnchor[]>([]);
+export const scrollToWorkingCopy = signal(false);
 export const offsetWidth = signal(0);
 export const tooltipTimeout = signal<ReturnType<typeof setTimeout> | null>(null);
 export const tooltipHideTimeout = signal<ReturnType<typeof setTimeout> | null>(null);
@@ -93,6 +94,7 @@ export interface PendingGraphUpdate {
   maxPrefixLength: number;
   offsetWidth: number;
   preserveScroll: boolean;
+  scrollToWorkingCopy: boolean;
   showTooltips: boolean;
   showChangedFiles: boolean;
   supportsTagTracking: boolean;
