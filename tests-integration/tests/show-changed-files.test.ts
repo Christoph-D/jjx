@@ -10,6 +10,22 @@ import {
 } from "./base-test";
 import path from "path";
 
+test("toggle changed files command toggles changed files", async ({ graphFrame, testRepo, workbox, scmView }) => {
+  await testRepo.commitFile("a.txt", "content a", "commit A");
+
+  const file = graphFrame.locator('[data-role="changed-file"][data-path="a.txt"]');
+  const graphPane = graphPaneHeader(scmView);
+  await expect(file).toHaveCount(0);
+
+  await runCommand(workbox, "Toggle Changed Files");
+  await expect(file).toBeVisible();
+  await expect(graphPane.getByRole("button", { name: "Hide Changed Files" })).toBeVisible();
+
+  await runCommand(workbox, "Toggle Changed Files");
+  await expect(file).toHaveCount(0);
+  await expect(graphPane.getByRole("button", { name: "Show Changed Files" })).toBeVisible();
+});
+
 test("showChangedFilesMode defaults to filenames only", async ({ graphFrame, testRepo, scmView }) => {
   await testRepo.commitFile("a.txt", "content a", "commit A");
   await testRepo.commitFile("b.txt", "content b", "commit B");

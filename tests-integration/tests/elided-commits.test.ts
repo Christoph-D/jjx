@@ -102,6 +102,25 @@ test("single click expands one squiggle, double click and right click do not", a
     await expect(nodes).toHaveCount(3);
     await expect(squiggle).toBeVisible();
   });
+
+  await test.step("toggle elided commits command toggles the effective state", async () => {
+    await runCommand(workbox, "Toggle Elided Commits");
+    await expect(nodes).toHaveCount(5);
+    await expect(squiggle).toHaveCount(0);
+    await expect(elideButton).toBeVisible();
+
+    await runCommand(workbox, "Toggle Elided Commits");
+    await expect(nodes).toHaveCount(3);
+    await expect(squiggle).toBeVisible();
+    await expect(showButton).toBeVisible();
+
+    await squiggle.click();
+    await expect(nodes).toHaveCount(5);
+    await runCommand(workbox, "Toggle Elided Commits");
+    await expect(nodes).toHaveCount(3);
+    await expect(squiggle).toBeVisible();
+    await expect(showButton).toBeVisible();
+  });
 });
 
 test("clicking a squiggle for a missing parent temporarily increases the log limit", async ({

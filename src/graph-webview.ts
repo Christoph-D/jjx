@@ -1019,6 +1019,15 @@ export class JJGraphWebview implements vscode.WebviewViewProvider {
     return true;
   }
 
+  public async toggleChangedFiles(): Promise<void> {
+    if (!this.repository) {
+      return;
+    }
+    this.changedFilesVisible = !this.changedFilesVisible;
+    await this.updateChangedFilesContext();
+    await this.refresh();
+  }
+
   public async showChangedFiles(): Promise<void> {
     if (!this.repository) {
       return;
@@ -1045,6 +1054,14 @@ export class JJGraphWebview implements vscode.WebviewViewProvider {
 
   private async updateChangedFilesContext(state: { visible: boolean } = this.getChangedFilesState()): Promise<void> {
     await vscode.commands.executeCommand("setContext", "jjGraphView.changedFilesVisible", state.visible);
+  }
+
+  public async toggleElideImmutableCommits(): Promise<void> {
+    if (this.getEffectiveEliding() && !this.hasLocalElisionExpansion()) {
+      await this.disableElideImmutableCommits();
+    } else {
+      await this.enableElideImmutableCommits();
+    }
   }
 
   public async enableElideImmutableCommits(): Promise<void> {
@@ -1077,9 +1094,13 @@ export class JJGraphWebview implements vscode.WebviewViewProvider {
     return this.elideOverride ?? configValue;
   }
 
+  private hasLocalElisionExpansion(): boolean {
+    return this.getEffectiveEliding() && (this.expandedHiddenIds.size > 0 || this.logLimitExpansionCount > 0);
+  }
+
   private async updateElidingContext(): Promise<void> {
     const effectiveEliding = this.getEffectiveEliding();
-    const hasLocalExpansion = effectiveEliding && (this.expandedHiddenIds.size > 0 || this.logLimitExpansionCount > 0);
+    const hasLocalExpansion = this.hasLocalElisionExpansion();
     await vscode.commands.executeCommand("setContext", "jjGraphView.elidingActive", effectiveEliding);
     await vscode.commands.executeCommand("setContext", "jjGraphView.hasLocalElisionExpansion", hasLocalExpansion);
   }

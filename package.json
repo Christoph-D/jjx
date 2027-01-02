@@ -215,6 +215,12 @@
         "icon": "$(info)"
       },
       {
+        "command": "jj.toggleChangedFiles",
+        "title": "Toggle Changed Files",
+        "category": "Jujutsu",
+        "icon": "$(list-tree)"
+      },
+      {
         "command": "jj.toggleChangedFiles.show",
         "title": "Show Changed Files",
         "category": "Jujutsu",
@@ -225,6 +231,12 @@
         "title": "Hide Changed Files",
         "category": "Jujutsu",
         "icon": "$(list-tree)"
+      },
+      {
+        "command": "jj.toggleElideImmutableCommits",
+        "title": "Toggle Elided Commits",
+        "category": "Jujutsu",
+        "icon": "$(fold)"
       },
       {
         "command": "jj.toggleElideImmutableCommits.show",
