@@ -549,7 +549,7 @@ class RepositorySourceControlManager {
 
     this.sourceControl.acceptInputCommand = {
       command: "jj.new",
-      title: "Create New Change",
+      title: "Create New Child Change",
       arguments: [this.sourceControl],
     };
 

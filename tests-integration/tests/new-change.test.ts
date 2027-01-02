@@ -60,7 +60,7 @@ test("create new change via command palette", async ({ graphFrame, testRepo, wor
   await focusSCMInput(workbox);
   await workbox.keyboard.type("C");
 
-  await runCommand(workbox, "Create New Change");
+  await runCommand(workbox, "Create New Child Change");
 
   await expect(nodes).toHaveCount(5);
 

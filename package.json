@@ -42,7 +42,7 @@
     "commands": [
       {
         "command": "jj.refresh",
-        "title": "Refresh",
+        "title": "Refresh All",
         "category": "Jujutsu",
         "icon": "$(refresh)",
         "enablement": "!operationInProgress"
@@ -91,13 +91,13 @@
       },
       {
         "command": "jj.new",
-        "title": "Create New Change",
+        "title": "Create New Child Change",
         "category": "Jujutsu",
         "icon": "$(plus)"
       },
       {
         "command": "jj.newWithEditor",
-        "title": "Create New Change with Editor",
+        "title": "Commit...",
         "category": "Jujutsu"
       },
       {
@@ -168,7 +168,7 @@
       },
       {
         "command": "jj.refreshOperationLog",
-        "title": "Refresh Operation Log",
+        "title": "Refresh JJ Operation Log",
         "category": "Jujutsu",
         "icon": "$(refresh)"
       },
@@ -786,6 +786,10 @@
         },
         {
           "command": "jj.graphFetchSubmenu.syncing",
+          "when": "false"
+        },
+        {
+          "command": "jj.gitFetch.syncing",
           "when": "false"
         },
         {
