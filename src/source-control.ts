@@ -546,12 +546,7 @@ class RepositorySourceControlManager {
     this.subscriptions.push(this.untrackedResourceGroup);
 
     this.updatePlaceholderText();
-
-    this.sourceControl.acceptInputCommand = {
-      command: "jj.new",
-      title: "Create New Child Change",
-      arguments: [this.sourceControl],
-    };
+    this.updateCommitAction();
 
     this.sourceControl.quickDiffProvider = {
       provideOriginalResource,
@@ -637,6 +632,22 @@ class RepositorySourceControlManager {
 
   updatePlaceholderText() {
     this.sourceControl.inputBox.placeholder = "Commit Message... (Ctrl+Enter or Shift+Ctrl+Enter)";
+  }
+
+  updateCommitAction() {
+    const config = vscode.workspace.getConfiguration("jjx", vscode.Uri.file(this.repositoryRoot));
+    this.sourceControl.acceptInputCommand =
+      config.get<string>("commitAction") === "new"
+        ? {
+            command: "jj.new",
+            title: "New Child Change",
+            arguments: [this.sourceControl],
+          }
+        : {
+            command: "jj.commit",
+            title: "Commit Current Change",
+            arguments: [this.sourceControl],
+          };
   }
 
   async checkForUpdates(

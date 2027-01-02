@@ -91,13 +91,23 @@
       },
       {
         "command": "jj.new",
-        "title": "Create New Child Change",
+        "title": "New Child Change",
         "category": "Jujutsu",
         "icon": "$(plus)"
       },
       {
         "command": "jj.newWithEditor",
-        "title": "Commit...",
+        "title": "New Child Change in Editor...",
+        "category": "Jujutsu"
+      },
+      {
+        "command": "jj.commit",
+        "title": "Commit Current Change",
+        "category": "Jujutsu"
+      },
+      {
+        "command": "jj.commitWithEditor",
+        "title": "Commit Current Change in Editor...",
         "category": "Jujutsu"
       },
       {
@@ -252,7 +262,7 @@
       },
       {
         "command": "jj.newGraphWebview",
-        "title": "Create New Change with Selected as Parents",
+        "title": "New Child Change with Selected as Parents",
         "category": "Jujutsu",
         "icon": "$(plus)"
       },
@@ -912,7 +922,7 @@
     },
     "keybindings": [
       {
-        "command": "jj.newWithEditor",
+        "command": "jj.acceptInputWithEditor",
         "key": "ctrl+shift+enter",
         "mac": "cmd+shift+enter",
         "when": "scmRepository"
@@ -974,7 +984,7 @@
             "Commits the current change with the description (jj commit)",
             "Creates a new change on top with the description (jj new)"
           ],
-          "description": "Action to perform when pressing Ctrl+Enter in the source control input box",
+          "description": "Action to perform when pressing Ctrl+Enter or Shift+Ctrl+Enter in the source control input box",
           "scope": "resource"
         },
         "jjx.pollIntervalSeconds": {

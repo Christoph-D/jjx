@@ -204,7 +204,7 @@ export function createPolling(
       }
       if (e.affectsConfiguration("jjx.commitAction")) {
         for (const repoSCM of state.workspaceSCM.repoSCMs) {
-          repoSCM.updatePlaceholderText();
+          repoSCM.updateCommitAction();
         }
       }
       if (e.affectsConfiguration("jjx.autoSwitchRepository")) {

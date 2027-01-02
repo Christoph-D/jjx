@@ -60,12 +60,12 @@ test("create new change via command palette", async ({ graphFrame, testRepo, wor
   await focusSCMInput(workbox);
   await workbox.keyboard.type("C");
 
-  await runCommand(workbox, "Create New Child Change");
+  await runCommand(workbox, "New Child Change");
 
   await expect(nodes).toHaveCount(5);
 
   await expect(async () => {
-    const logEntries = await testRepo.log("@-");
+    const logEntries = await testRepo.log("@");
     expect(logEntries.find((e) => e.description.trim() === "C")).toBeDefined();
   }).toPass();
 });

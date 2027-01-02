@@ -380,9 +380,15 @@ async function navigateToRelativeChange(uri: vscode.Uri | undefined, revExpressi
   }
 }
 
-async function createChange(
+function getCommitAction(repository: JJRepository): "commit" | "new" {
+  const config = vscode.workspace.getConfiguration("jjx", toWorkspaceUri(repository.repositoryRoot));
+  return config.get<string>("commitAction") === "new" ? "new" : "commit";
+}
+
+async function performChangeAction(
   state: ExtensionState,
   sourceControl: vscode.SourceControl | undefined,
+  action: "commit" | "new" | undefined,
   useEditor: boolean,
 ) {
   if (!sourceControl) {
@@ -396,10 +402,8 @@ async function createChange(
   if (!repository) {
     throw new Error("Repository not found");
   }
-  const config = vscode.workspace.getConfiguration("jjx");
-  const commitAction = config.get<string>("commitAction") || "commit";
   const message = sourceControl.inputBox.value.trim();
-  if (commitAction === "commit") {
+  if ((action ?? getCommitAction(repository)) === "commit") {
     await repository.commit(message, useEditor);
   } else {
     await repository.new(message);
@@ -631,7 +635,7 @@ export function registerInitCommands(state: ExtensionState): void {
     context,
     "jj.new",
     async (sourceControl?: vscode.SourceControl) => {
-      await createChange(state, sourceControl, false);
+      await performChangeAction(state, sourceControl, "new", false);
     },
     { errorPrefix: "Failed to create change" },
   );
@@ -640,9 +644,36 @@ export function registerInitCommands(state: ExtensionState): void {
     context,
     "jj.newWithEditor",
     async (sourceControl?: vscode.SourceControl) => {
-      await createChange(state, sourceControl, true);
+      await performChangeAction(state, sourceControl, "new", true);
     },
     { errorPrefix: "Failed to create change" },
+  );
+
+  registerCommand(
+    context,
+    "jj.commit",
+    async (sourceControl?: vscode.SourceControl) => {
+      await performChangeAction(state, sourceControl, "commit", false);
+    },
+    { errorPrefix: "Failed to commit change" },
+  );
+
+  registerCommand(
+    context,
+    "jj.commitWithEditor",
+    async (sourceControl?: vscode.SourceControl) => {
+      await performChangeAction(state, sourceControl, "commit", true);
+    },
+    { errorPrefix: "Failed to commit change" },
+  );
+
+  registerCommand(
+    context,
+    "jj.acceptInputWithEditor",
+    async (sourceControl?: vscode.SourceControl) => {
+      await performChangeAction(state, sourceControl, undefined, true);
+    },
+    { errorPrefix: "Failed to commit change" },
   );
 
   registerCommand(
