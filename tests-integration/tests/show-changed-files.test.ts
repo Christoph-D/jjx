@@ -10,89 +10,107 @@ import {
 } from "./base-test";
 import path from "path";
 
-test("toggle changed files command toggles changed files", async ({ graphFrame, testRepo, workbox, scmView }) => {
-  await testRepo.commitFile("a.txt", "content a", "commit A");
-
-  const file = graphFrame.locator('[data-role="changed-file"][data-path="a.txt"]');
+test("changed files can be toggled and default to filenames only", async ({
+  graphFrame,
+  testRepo,
+  workbox,
+  scmView,
+}) => {
   const graphPane = graphPaneHeader(scmView);
-  await expect(file).toHaveCount(0);
 
-  await runCommand(workbox, "Toggle Changed Files");
-  await expect(file).toBeVisible();
-  await expect(graphPane.getByRole("button", { name: "Hide Changed Files" })).toBeVisible();
+  await test.step("toggle changed files command toggles changed files", async () => {
+    await testRepo.commitFile("a.txt", "content a", "commit A");
 
-  await runCommand(workbox, "Toggle Changed Files");
-  await expect(file).toHaveCount(0);
-  await expect(graphPane.getByRole("button", { name: "Show Changed Files" })).toBeVisible();
-});
+    const file = graphFrame.locator('[data-role="changed-file"][data-path="a.txt"]');
+    await expect(file).toHaveCount(0);
 
-test("showChangedFilesMode defaults to filenames only", async ({ graphFrame, testRepo, scmView }) => {
-  await testRepo.commitFile("a.txt", "content a", "commit A");
-  await testRepo.commitFile("b.txt", "content b", "commit B");
+    await runCommand(workbox, "Toggle Changed Files");
+    await expect(file).toBeVisible();
+    await expect(graphPane.getByRole("button", { name: "Hide Changed Files" })).toBeVisible();
 
-  await expect(graphFrame.locator("#nodes > div").first()).toBeVisible();
-  await expect(graphFrame.locator('[data-role="changed-file"]')).toHaveCount(0);
-  const graphPane = graphPaneHeader(scmView);
-  const showButton = graphPane.getByRole("button", { name: "Show Changed Files" });
-  await expect(showButton).toBeVisible();
-  await expect(graphPane.getByRole("button", { name: "Hide Changed Files" })).toHaveCount(0);
+    await runCommand(workbox, "Toggle Changed Files");
+    await expect(file).toHaveCount(0);
+    await expect(graphPane.getByRole("button", { name: "Show Changed Files" })).toBeVisible();
+  });
 
-  await showButton.click();
-  const file = graphFrame.locator('[data-role="changed-file"][data-path="a.txt"]');
-  await expect(file).toBeVisible();
-  await expect(file).toHaveText(/a\.txt$/);
+  await test.step("showChangedFilesMode defaults to filenames only", async () => {
+    await testRepo.commitFile("b.txt", "content b", "commit B");
+
+    await expect(graphFrame.locator("#nodes > div").first()).toBeVisible();
+    await expect(graphFrame.locator('[data-role="changed-file"]')).toHaveCount(0);
+    const showButton = graphPane.getByRole("button", { name: "Show Changed Files" });
+    await expect(showButton).toBeVisible();
+    await expect(graphPane.getByRole("button", { name: "Hide Changed Files" })).toHaveCount(0);
+
+    await showButton.click();
+    const file = graphFrame.locator('[data-role="changed-file"][data-path="a.txt"]');
+    await expect(file).toBeVisible();
+    await expect(file).toHaveText(/a\.txt$/);
+  });
 });
 
 test.describe("with showChangedFilesMode lines included", () => {
   test.use({ customSettings: { "jjx.showChangedFilesMode": "include-lines" } });
 
-  test("changed files show per-file added and removed line counts", async ({ graphFrame, testRepo, scmView }) => {
-    const baseChange = await testRepo.commitFile("base.txt", "one\ntwo\nthree\n", "base changes");
-    await testRepo.writeFile("base.txt", "one\nTWO\nthree\nfour\n");
-    const modifyChange = await testRepo.commit("modify base");
-
-    await graphPaneHeader(scmView).getByRole("button", { name: "Show Changed Files" }).click();
-
-    const baseRow = graphFrame.locator(`#nodes > div[data-change-id^="${baseChange}/"]`);
-    const addedFile = baseRow.locator('[data-role="changed-file"][data-path="base.txt"]');
-    await expect(addedFile).toBeVisible();
-    await expect(addedFile).toHaveText(/base\.txt\s*\+3$/);
-    await expect(addedFile).not.toContainText(/ -\d/);
-
-    const modifyRow = graphFrame.locator(`#nodes > div[data-change-id^="${modifyChange}/"]`);
-    const modifiedFile = modifyRow.locator('[data-role="changed-file"][data-path="base.txt"]');
-    await expect(modifiedFile).toBeVisible();
-    await expect(modifiedFile).toHaveText(/base\.txt\s*\+2\s*-1$/);
-  });
-
-  test("showChangedFilesMode renders files and their context menus", async ({
+  test("changed files render line counts, context menus, conflicts, and elided commits", async ({
     graphFrame,
     testRepo,
     workbox,
     electronApp,
     scmView,
   }) => {
-    await testRepo.commitFile("a.txt", "content a", "commit A");
-    await testRepo.commitFile("b.txt", "content b", "commit B");
+    await test.step("changed files show per-file added and removed line counts", async () => {
+      const baseChange = await testRepo.commitFile("base.txt", "one\ntwo\nthree\n", "base changes");
+      await testRepo.writeFile("base.txt", "one\nTWO\nthree\nfour\n");
+      const modifyChange = await testRepo.commit("modify base");
 
-    await graphPaneHeader(scmView).getByRole("button", { name: "Show Changed Files" }).click();
-    await expect(graphFrame.locator('[data-role="changed-file"][data-path="a.txt"]')).toBeVisible();
-    await expect(graphFrame.locator('[data-role="changed-file"][data-path="b.txt"]')).toBeVisible();
+      await graphPaneHeader(scmView).getByRole("button", { name: "Show Changed Files" }).click();
 
-    const aFile = graphFrame.locator('[data-role="changed-file"][data-path="a.txt"]');
-    await aFile.click();
+      const baseRow = graphFrame.locator(`#nodes > div[data-change-id^="${baseChange}/"]`);
+      const addedFile = baseRow.locator('[data-role="changed-file"][data-path="base.txt"]');
+      await expect(addedFile).toBeVisible();
+      await expect(addedFile).toHaveText(/base\.txt\s*\+3$/);
+      await expect(addedFile).not.toContainText(/ -\d/);
 
-    const diffEditor = workbox.locator(".editor-instance");
-    await expect(diffEditor).toBeVisible();
-    // a.txt is Added in commit A: original is empty, modified contains the content.
-    const original = workbox.locator(".editor.original .view-lines");
-    const modified = workbox.locator(".editor.modified .view-lines");
-    await expect(original).toHaveText(/^\s*$/);
-    await expect(modified.getByText("content a", { exact: true }).first()).toBeVisible();
+      const modifyRow = graphFrame.locator(`#nodes > div[data-change-id^="${modifyChange}/"]`);
+      const modifiedFile = modifyRow.locator('[data-role="changed-file"][data-path="base.txt"]');
+      await expect(modifiedFile).toBeVisible();
+      await expect(modifiedFile).toHaveText(/base\.txt\s*\+2\s*-1$/);
+    });
 
-    await runCommand(workbox, "View: Close All Editors");
+    await test.step("expanding elided commits loads their changed files", async () => {
+      await testRepo.commitFile("elided-a.txt", "content a", "elided commit A");
+      await testRepo.commitFile("elided-b.txt", "content b", "elided commit B");
+      await testRepo.createTag("test-tag", "@-");
+
+      const squiggle = graphFrame.locator('#nodes > div[data-change-id^="~"]');
+      await expect(squiggle).toBeVisible();
+      await squiggle.click();
+
+      const aRow = graphFrame.locator("#nodes > div").filter({ hasText: "elided commit A" });
+      await expect(aRow.locator('[data-role="changed-file"][data-path="elided-a.txt"]')).toBeVisible();
+    });
 
     await test.step("changed-file context menu matches the SCM view context menu", async () => {
+      await testRepo.commitFile("a.txt", "content a", "commit A");
+      await testRepo.commitFile("b.txt", "content b", "commit B");
+
+      await expect(graphFrame.locator('[data-role="changed-file"][data-path="a.txt"]')).toBeVisible();
+      await expect(graphFrame.locator('[data-role="changed-file"][data-path="b.txt"]')).toBeVisible();
+
+      const aFile = graphFrame.locator('[data-role="changed-file"][data-path="a.txt"]');
+      await aFile.click();
+
+      const diffEditor = workbox.locator(".editor-instance");
+      await expect(diffEditor).toBeVisible();
+      // a.txt is Added in commit A: original is empty, modified contains the content.
+      const original = workbox.locator(".editor.original .view-lines");
+      const modified = workbox.locator(".editor.modified .view-lines");
+      await expect(original).toHaveText(/^\s*$/);
+      await expect(modified.getByText("content a", { exact: true }).first()).toBeVisible();
+
+      await runCommand(workbox, "View: Close All Editors");
+
       await testRepo.writeFile("a.txt", "modified a");
 
       const workingCopyChangeId = (await testRepo.log("@"))[0].change_id;
@@ -225,19 +243,5 @@ test.describe("with showChangedFilesMode lines included", () => {
       await expect(plainFile).not.toHaveAttribute("data-conflict", "");
       await expect(plainFile.locator("span").first()).toHaveText("A");
     });
-  });
-
-  test("expanding elided commits loads their changed files", async ({ graphFrame, testRepo, scmView }) => {
-    await testRepo.commitFile("a.txt", "content a", "commit A");
-    await testRepo.commitFile("b.txt", "content b", "commit B");
-    await testRepo.createTag("test-tag", "@-");
-
-    await graphPaneHeader(scmView).getByRole("button", { name: "Show Changed Files" }).click();
-    const squiggle = graphFrame.locator('#nodes > div[data-change-id^="~"]');
-    await expect(squiggle).toBeVisible();
-    await squiggle.click();
-
-    const aRow = graphFrame.locator("#nodes > div").filter({ hasText: "commit A" });
-    await expect(aRow.locator('[data-role="changed-file"][data-path="a.txt"]')).toBeVisible();
   });
 });
