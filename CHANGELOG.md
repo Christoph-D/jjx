@@ -1,5 +1,21 @@
 # Change Log
 
+## 1.20.1
+
+### New Features
+
+- **Toggle Changed Files / Elided Commits** - New commands useful for keyboard shortcuts
+- **Split New/Commit Actions** - New "Commit Current Change" and "Commit Current Change in Editor..." commands that
+  always run `jj commit`, independent of `jjx.commitAction`. "New Child Change" and "New Child Change in Editor..."
+  always run `jj new`
+
+### Changed
+
+- **Command Palette** - Renamed several commands for clarity: "Refresh" is now "Refresh All", "Create New Change" is now
+  "New Child Change", and "Refresh Operation Log" is now "Refresh JJ Operation Log". Command IDs are unchanged, except
+  that `Shift+Ctrl+Enter` is now bound to the new `jj.acceptInputWithEditor` command instead of `jj.newWithEditor`;
+  update custom keybindings accordingly
+
 ## 1.20.0
 
 ### New Features
